@@ -506,14 +506,27 @@ def _brief(db: Session, run: m.LoadRun) -> s.LoadBriefOut:
     )
 
 
+def _seed_texts(db: Session, base: m.LoadRun) -> dict[str, Any] | None:
+    """The reference seeds to load `base`'s files with: its own copy, else the newest stored one (loads made
+    before seeds were stored with each load have none; the newest are what the app uses now anyway)."""
+    if base.reference:
+        return base.reference
+    return db.scalars(
+        select(m.LoadRun.reference).where(m.LoadRun.reference.is_not(None)).order_by(m.LoadRun.id.desc())
+    ).first()
+
+
 def _undo_plan(db: Session) -> tuple[m.LoadRun, m.LoadRun] | str:
-    """(the load to undo, the load to put back), or why there's nothing to undo."""
+    """(the load to undo, the load to put back), or why there's nothing to undo. The undo itself makes the
+    same checks, so "possible" here means it will run."""
     originals = _originals(db)
     if len(originals) < 2:
         return "There's only one load, so there's nothing before it to go back to."
     top, base = originals[-1], originals[-2]
     if not (history.has_inputs(db, base.id) or history.files_of_run(db, base.id, base.files)):
         return f"Load #{base.id}'s files are no longer kept, so it can't be put back."
+    if not _seed_texts(db, base):
+        return "The reference seeds (buildings, pack sizes, lead-time seeds) aren't stored for any load."
     return top, base
 
 
@@ -548,9 +561,9 @@ def undo_last_load(db: Session, load_run_id: int) -> s.UndoOut:
         )
         for slot, f in files.items()
     }
-    texts = base.reference or (top.reference or None)
+    texts = _seed_texts(db, base)
     if not texts:
-        raise AppError(409, "nothing_to_undo", "The reference seeds for that load aren't stored.")
+        raise AppError(409, "nothing_to_undo", "The reference seeds aren't stored for any load.")
     reference = load_reference_from_texts(texts)
     rules = rules_for_load(snapshot_date_of(files))
     result = build_dataset(files, reference, rules)

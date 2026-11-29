@@ -288,3 +288,32 @@ def test_rows_read_back_in_postgres_key_order_still_encode_small() -> None:
     assert doc["hashes"] == {} and len(encoded) < 400_000
     back = history.decode_file(encoded, "sales_lines", raw.file_name, raw.sha256)
     assert [(r.data, r.row_hash) for r in back.records] == [(r.data, r.row_hash) for r in raw.records]
+
+
+def test_undo_to_a_load_stored_without_seeds_uses_the_newest_seeds(
+    api: TestClient, db_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Live had laptop loads from before each load kept its reference seeds (#2, #4, #5). Undoing back to one of
+    # them must work, with the newest seeds, and the preview must agree with the undo.
+    first = _count(db_engine, "SELECT max(id) FROM load_runs")
+    second = _next_week(api, monkeypatch)
+    # Like live: neither load involved has seeds; only a newer load row does (here a failed attempt).
+    with db_engine.begin() as conn:
+        seeds = conn.execute(
+            text("SELECT reference FROM load_runs WHERE id = :b"), {"b": second}
+        ).scalar_one()
+        conn.execute(
+            text(
+                "INSERT INTO load_runs (status, as_of_date, files, summary, reference) "
+                "VALUES ('failed', '2026-11-23', '[]', '{}', :r)"
+            ),
+            {"r": seeds},
+        )
+        conn.execute(
+            text("UPDATE load_runs SET reference = NULL WHERE id IN (:a, :b)"), {"a": first, "b": second}
+        )
+    preview = api.get(f"{V}/loads/undo").json()
+    assert preview["possible"] is True and preview["restore"]["load_run_id"] == first
+    r = api.post(f"{V}/loads/undo", json={"load_run_id": second})
+    assert r.status_code == 200, r.text
+    assert api.get(f"{V}/health").json()["snapshot_date"] == "2026-11-15"
