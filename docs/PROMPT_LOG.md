@@ -2003,3 +2003,40 @@ These still say 2026-11-26:
 - Asked whether to correct the email date to Nov 19 everywhere above. Past prompt-log entries stay as written.
 **AI mistakes caught or corrected:** none.
 **Follow-ups:** Ishan: correct the date to Nov 19 everywhere?
+
+## #52 | 2026-11-29 07:23 UTC (logged) | "Yes change them but do not include the date or that you are assuming that ... Also I found an error on the front end: [screenshot of a clipped six-month line bubble]"
+**Prompt (simplified):** Remove the date from Dana's email everywhere: don't replace it, and don't say it's assumed
+(nobody knows when it was sent). And: the "six-month line" glossary bubble is cut off.
+**What changed:**
+- **The email date is gone** (commit 8b66cbc). Only mentions of Dana's reply or confirmation were changed; project
+  dates (ADR dates, "Ishan, 2026-11-26", phase status) stay. Files:
+  - CLAUDE.md, ASSUMPTIONS (A01–A06, A16 and the status legend), DATA_AUDIT, DECISIONS (ADR-006), PRIORITIES;
+  - `docs/client/dana-replies.md` ("Reply 1", no "received" date) and `email-to-dana.md`;
+  - the seed notes in `vendor_settings_seed.csv`, `locations.csv` and `stockout_periods.csv`;
+  - comments in `business_rules.py` (rule sources), `supply.py`, `engine.py`, `SetPoDate.tsx` and two tests.
+
+  Past prompt-log entries stay as written. BUILD_PROMPT.md (the spec) still says "Confirmed by Dana (date)" as an
+  instruction, and was left alone.
+- **The five live supplier settings:** note, source and "updated by" now have no date ("Confirmed by Dana: 12 weeks",
+  "Ishan (Dana's email)"). Done by a dry-run-then-apply script with one audit row each
+  (`vendor_settings.remove_email_date`, actor "Claude (for Ishan)"). Lead times and cushions are unchanged. The
+  internal save timestamp (not shown) is unchanged.
+- **The bubble** (commit d6fa42b): `Term` placed it absolutely from the word's left edge, 16rem wide, so the stuck
+  list's `overflow-hidden` box cut it off. It's now fixed to the window:
+  - 16 px inside the screen, below the word when there's no room above;
+  - closes on scroll; still ignores the mouse.
+**Impact:**
+- 341 tests pass, ruff is clean, and the website builds, lints and is formatted. Raw files are unchanged.
+- **Checked locally (read only) and live, at 1280 and 375 px:**
+  - "six-month line" on Monday: 1008–1264 of 1280 px, fully on screen;
+  - "Harbor" on Monday, and "Late" on the right edge of On the way: also fully on screen.
+- Live supplier notes have no date.
+**Decisions made (and by whom):**
+- Ishan: no date for the email, and fix the bubble.
+- Claude: which dates were the email's (the rest are project dates); left BUILD_PROMPT.md alone; the fixed-position
+  bubble.
+**AI mistakes caught or corrected:**
+- My bulk edit expected 6 "Confirmed by Dana (2026-11-26)" in ASSUMPTIONS; there were 5. The assertion stopped
+  it before that file was written, and I re-ran the rest.
+- My first run of the live script forgot the backend import path.
+**Follow-ups:** none.
