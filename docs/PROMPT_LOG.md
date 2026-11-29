@@ -2255,3 +2255,43 @@ Ishan also answered #56's questions: keep ADR-037 as is, and keep the screenshot
 the branch through `breakdown()` with the plan's own inputs.
 **AI mistakes caught or corrected:** none.
 **Follow-ups:** none.
+
+## #58 | 2026-11-29 09:20 UTC (logged) | "Now I want you to write the docs for this ... a .md file that documents the tech stack and what it does and how it is being used. It list out of everything, even things such as .ruff ..."
+**Prompt (simplified):** Write a Markdown file in `docs/` that documents the whole tech stack, what each piece does
+and how it's used (every tool, even ruff's config), and what the different parts of the backend, frontend and scripts
+do.
+**What changed (two commits; not pushed):**
+- **New `docs/TECH_STACK.md`** (13 sections), built from the files themselves (each module's docstring, the pinned
+  versions, the routers' routes, the model layers) rather than from memory:
+  1. the project in one minute, with the request and upload flows;
+  2. the stack: languages, every pinned backend and frontend library and dev tool with its version and its job here,
+     the standard-library modules used on purpose, hosting, and the tools used only while building;
+  3. every config file: `vercel.json`, `.gitignore`, `.gitattributes`, `.python-version`, both requirements
+     files, `ruff.toml` (and `.ruff_cache/`), `pytest.ini`, `alembic.ini`, `env.py`, `package.json`,
+     `vite.config.ts`, the three tsconfigs, `eslint.config.js`, Prettier, `index.html`, `.env.example` files,
+     the checksums; and why there's no `pyproject.toml`;
+  4. the environment variables;
+  5. the backend module by module (`config`, `db`, `api`, `services`, `planning`, `loader`, migrations
+     0001–0008);
+  6. all 32 API routes and the headers the site sends;
+  7. the four database layers;
+  8. the frontend file by file (routes, `api/`, pages, components, `lib/`, styles);
+  9. the scripts, and whether each touches the database;
+  10. the data folder and seeds;
+  11. the tests (371) and how they stay off Supabase;
+  12. the docs and other folders;
+  13. how it's run, checked and deployed.
+- Linked from the README's "Where things are" and CLAUDE.md's file map.
+- **Two stale docstrings fixed:** `loader/__init__.py` and `loader/rules.py` said T01–T31; there are 32 rules
+  since ADR-036.
+**Impact:**
+- Docs, plus two docstrings. Unit tests pass (193), and ruff is clean. Every table row in the new file has the right
+  number of columns, and every internal link resolves.
+**Decisions made (and by whom):**
+- **Ishan:** the doc, in `docs/`, as Markdown.
+- **Claude:** the name `TECH_STACK.md` and its sections; listing the puppeteer screenshot scripts as "used while
+  building, not part of the app" (they live outside the repo); fixing the two T01–T31 docstrings.
+**AI mistakes caught or corrected:** the first draft said the clean-up scripts used a "confirm flag" (it's
+`--apply`), that `env.py` runs online only (it also has offline mode), and named a Vercel build command I hadn't
+verified. All three were checked against the code and corrected before the commit.
+**Follow-ups:** push when Ishan says so (docs only; no deploy impact beyond a rebuild).
