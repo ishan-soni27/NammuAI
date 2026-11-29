@@ -1934,3 +1934,19 @@ discards a working-tree change.
 **AI mistakes caught or corrected:** my first lookup loop used `$c:frontend`, which zsh read as a modifier.
 Re-ran with `${c}:`.
 **Follow-ups:** Ishan: OK to restore the file.
+
+## #48 | 2026-11-29 07:08 UTC (logged) | "So whats best for the website?"
+**Prompt:** Which version of ItemPage is best for the website?
+**Answer and action:**
+- Best is the committed, live version. The old one on disk can't compile against the API (`explanation` became
+  `breakdown`, ADR-033), and would drop the past-day lock (ADR-035), the count and estimate (ADR-034) and the
+  "shipped by now" labels.
+- **Restored:** `git restore frontend/src/pages/ItemPage.tsx`, after saving the overwritten file to the job's tmp
+  folder. Nothing was lost: it was commit eb7f15a's file plus a typed "go".
+- The build, lint and format checks are clean, and `git status` was still clean 20 s later (no editor saved over it
+  again).
+**Decisions made (and by whom):** Claude restored the file on Ishan's question, because the old version was
+recoverable from git and couldn't build.
+**AI mistakes caught or corrected:** none.
+**Follow-ups:** Ishan: close or reload any editor tab that still shows the old ItemPage.tsx, so it can't save over the
+file again.
