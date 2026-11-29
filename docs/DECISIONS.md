@@ -8,7 +8,9 @@ Ishan owns every decision; "Claude proposed, Ishan approved" means the idea came
 > later decision overrode the spec (hosting, late POs, open orders), the ADR says so. **ADR-032 (Ishan's scope review)
 > cut the record-keeping of ADR-026 to ADR-028 and narrowed ADR-029**: BlueTide stays the record, and the app is the
 > weekly planning layer. Those ADRs are kept, marked, so the history reads end to end. **ADR-034 (2026-11-27) replaced
-> ADR-032's boundary 4**: "today" is Boston's calendar date, not the day after the latest count.
+> ADR-032's boundary 4**: "today" is Boston's calendar date, not the day after the latest count. **ADR-037
+> (2026-11-29) changed only the default**: the app opens on the day after the latest count, and "See today" shows
+> Boston's date.
 
 ## Index
 
@@ -50,6 +52,7 @@ Ishan owns every decision; "Claude proposed, Ishan approved" means the idea came
 | 034 | Real calendar | **Today is Boston's date**; the numbers start at the count and are estimated up to today; red Out of stock and Overdue; "view as of" |
 | 035 | Past days, undo | **A year of loads kept** (compressed); any past day rebuilt from its load, read only until a four-box warning; undo the last load |
 | 036 | Clean data, checked | **Repeated rows caught in any file**; a **second check** on the cleaned data blocks a bad load; Activity = imports, downloads, changes |
+| 037 | Default day | **The app opens on the latest count's data date** (Mon Nov 16 with the current files); "See today" shows Boston's date, with the stale-data warning |
 
 ---
 
@@ -1086,6 +1089,9 @@ appears (a rate per location), or someone can supply real pallet counts.
 **Date:** 2026-11-27 · **Decided by:** Ishan (the real calendar, Boston time, and four answers in plan mode; prompt log
 #39–#40); details by Claude. **Supersedes** ADR-032's boundary 4 and A49.
 
+> **Default day superseded by ADR-037 (2026-11-29):** the app now opens on the data date, and Boston's date is one
+> click away ("See today"). Everything else below still holds.
+
 **Context.**
 - **"Today" used to follow the data** (ADR-032 boundary 4): the day after the latest BlueTide stock count. Between
   uploads the app froze. If Dana skipped three weeks, an item that said "order by Nov 22" still said it on Dec 7, with
@@ -1314,3 +1320,55 @@ strict warning" with 3–4 boxes, starting in read mode); details by Claude.
 - A new kind of problem appears that isn't a repeat (for example, a negative price): add a rule and a check.
 - Dana wants downloads or imports exported for an audit.
 
+## ADR-037 The app opens on the latest count's data date; "See today" shows the real date
+**Date:** 2026-11-29 · **Decided by:** Ishan (pre-submission pass, prompt log #55–#56); details by Claude.
+**Supersedes** only ADR-034's default day.
+
+**Context.**
+- ADR-034 made "today" Boston's calendar date, and the app opened on it. With the current files (BlueTide's count of
+  Sun Nov 15), a reviewer opening the app on Nov 29 saw Nov 29's numbers: 14 days of estimate, a red banner, and
+  statuses that differ from the assignment's Monday. Seeing Nov 16 took a trip to "View as of".
+- The assignment says to treat Mon Nov 16, 2026 as today. Its numbers shouldn't drift with the wall clock.
+
+**Decision.**
+- **The default follows the data Dana loaded.** With no day named, every request uses the latest successful load's
+  data date (its stock count + 1 day; 2026-11-16 now). `api/deps.request_rules` looks up the load and passes its data
+  date to `business_rules.default_day()`, so `config/` still never reads the database. Before any load, the default is
+  the calendar date.
+- **Boston's calendar date** (`config/clock.py`, ADR-034) is still read, but only for:
+  - the **See today** button in the header ("See today (Sun Nov 29)", hidden when today is the default day);
+  - the upper limit of **View as of** (a year back through today);
+  - upload validation (a count dated after today is blocked);
+  - the stale-data warning.
+- **`AS_OF_DATE` keeps its meaning:** when set, it pins both the calendar and the default day, and `server_today()`
+  returns it without reading the clock. Tests set it; production doesn't.
+- **See today** uses the same mechanism as View as of (`X-As-Of` on requests, `?as_of=` on downloads). Its view shows
+  one strip: "Showing today, {date}: {N} days after BlueTide's latest count. Stock since then is estimated." with
+  **Back to latest count**.
+- **The stale-data warning moved into that strip.** It's yellow normally and red after `very_stale_data_days` (14),
+  counted in calendar days since the count. "Upload this week's files" appears after `stale_data_days` (7). The
+  default view shows no stale-data warning. Every "Back to today" is now "Back to latest count".
+- **Health adds fields, renames none:** `as_of` is the default day, plus `calendar_today` and
+  `calendar_days_since_count`. `days_since_count` is measured to `as_of`.
+- **Unchanged:** the estimate between the count and the day shown, Out of stock and Overdue, View as of, past days and
+  the four-box warning. A past day is still one before the latest data date, so neither the default day nor today is
+  locked.
+
+**Alternatives.**
+- (a) **Keep Boston's date as the default** (ADR-034): the default drifts every day, and the assignment's day takes a
+  detour to reach. Rejected.
+- (b) **Set `AS_OF_DATE` on Vercel:** it freezes the calendar too, so See today, upload validation and the stale
+  warning would all stop moving. Rejected; `AS_OF_DATE` stays a test setting.
+- (c) **Open on the calendar date with a "back to the count" button:** the same two views with the default flipped.
+  Ishan chose the data date.
+
+**Tradeoffs.**
+- **The default view doesn't warn that the count is old.** A Monday after a missed upload still opens on the last
+  count's day with no banner. The See today button (with the date on it) and the Data page carry that.
+- Overdue and Out of stock still apply, but on the default day they're judged against the data date: an item that
+  has run out since the count only shows as Out of stock under See today.
+
+**Revisit when.**
+- Dana wants the real date by default (for example, once BlueTide uploads are daily): make `default_day` return the
+  calendar date. It's one function.
+- Missed uploads go unnoticed: show a quiet age hint in the default view's header.

@@ -6,7 +6,8 @@ and where they differ this file and `docs/DECISIONS.md` win (later decisions by 
 ## Project
 Nammu take-home for Ishan Soni. A small web app for Dana Okafor (VP Purchasing, Kestrel Bay Seafood, a frozen seafood
 distributor) that **replaces her Monday spreadsheet**. Every Monday she uploads BlueTide's exports, everything
-recalculates, and the app answers two questions (on any day: "today" is Boston's calendar date, ADR-034):
+recalculates, and the app answers two questions. It opens on the day after BlueTide's latest count (ADR-037), and
+"See today" shows Boston's calendar date with the stock since the count estimated (ADR-034):
 - **what will run out before a new order can arrive;**
 - **what is she stuck with** (stock inside the six-month line, or long stock at Harbor).
 
@@ -42,26 +43,32 @@ including tiny prompts, no-op prompts and prompts where you made a mistake. Log 
      `data_issues`, `audit_log`, `event_log`, `request_log`.
 3. **Each upload refreshes BlueTide's data.** Stock, open POs, items, suppliers and customers come from the latest
    upload. Sales lines **accumulate** (merged by order + line; the new file wins; A50).
-4. **"Today" is Boston's calendar date** (ADR-034, superseding "today follows the data"). It's read on the server,
-   in one place (`config/clock.business_today`, `America/New_York`), never in the browser.
+4. **The app opens on the data date; "See today" shows Boston's calendar date** (ADR-037, which changed only
+   ADR-034's default).
    - The **data date** = the latest successful load's stock count + 1 day (`rules.data_date`, the projection's day 0;
-     2026-11-16 with the current data). What the upload knows is measured to it (selling rate, season, late POs).
-     Deadlines, statuses, expiry and Dana's dates are judged against today.
-   - Between the two, stock is **estimated** and always shown next to the count. POs due since the upload, PO dates
-     that have passed and handled notes whose date has passed are **not counted** (A53–A54, A25).
+     2026-11-16 with the current data). With no day named, every request uses it: `api/deps.request_rules` looks up
+     the latest load and passes its data date to `business_rules.default_day` (config/ never reads the database).
+     What the upload knows is measured to it (selling rate, season, late POs).
+   - **Today** = Boston's calendar date, read on the server in one place (`config/clock.business_today`,
+     `America/New_York`), never in the browser. It's used only for "See today", the end of "View as of", upload
+     validation (a count dated after today is blocked) and the stale-data warning (inside the today strip).
+   - Deadlines, statuses, expiry and Dana's dates are judged against the day shown. Between the count and a later
+     day, stock is **estimated** and always shown next to the count. POs due since the upload, PO dates that have
+     passed and handled notes whose date has passed are **not counted** (A53–A54, A25).
    - A load describes its own files as of their data date (`rules_for_load`).
-   - `AS_OF_DATE` overrides today for the whole server (tests, a fixed demo). `X-As-Of` / `?as_of=` (the header's
-     "View as of") shows any day from a year back (the oldest kept load) to today. A day before the latest count is
-     a **past day**: rebuilt from the load current then, with Dana's knowledge as it is now. It opens read only, and
-     changes need `X-Past-Edit: confirmed` (the four-box warning; ADR-035).
+   - `AS_OF_DATE` pins both the calendar and the default day for the whole server (tests, a fixed demo).
+     `X-As-Of` / `?as_of=` (the header's "See today" and "View as of") shows any day from a year back (the oldest
+     kept load) to today. A day before the latest count is a **past day**: rebuilt from the load current then, with
+     Dana's knowledge as it is now. It opens read only, and changes need `X-Past-Edit: confirmed` (the four-box
+     warning; ADR-035).
 5. **The math is deterministic, with no LLM anywhere.** Every number traces back to an uploaded row.
 6. **No order entry, receiving, shipping, stock moves, or adding customers, items or suppliers in the app.** That
    was Phase 6, cut by ADR-032 and archived on the git tag `archive/system-of-record`.
 
 ## Invariants (never break these)
 1. **Business dates come from the request's rules (boundary 4), never a bare clock call.** `config/clock.py` is the
-   only place a business date is read from the clock (Boston); everything else takes `rules.as_of_date` (today, or the
-   viewed day) and `rules.day_zero` (the data date). Log and audit timestamps use real UTC.
+   only place a business date is read from the clock (Boston); everything else takes `rules.as_of_date` (the day
+   shown: the data date by default, today, or a viewed day) and `rules.day_zero` (the data date). Log and audit timestamps use real UTC.
 2. **Never modify `data/raw/` or `kestrel-bay/`.** `kestrel-bay/` is the original zip, kept for reference.
    `data/raw/bluetide_*.csv` are byte-identical working copies (`shasum -a 256 -c data/raw_checksums.sha256`).
    All cleaning happens in code, and every change is logged to `data_issues`.
@@ -162,14 +169,15 @@ python3 scripts/profile_data.py
 ## Live-change playbook (BUILD_PROMPT §17)
 | Likely request | Where to change |
 |---|---|
-| "Pretend today is a different day" | Any day in the last year: the header's **View as of** (this tab only; `X-As-Of`; a day before the latest count is read only until Edit). A day past today, or for the whole server: set `AS_OF_DATE` (Vercel → Settings → Environment Variables, then redeploy; locally `backend/.env`) and remove it afterwards |
+| "Pretend today is a different day" | Any day in the last year: the header's **View as of** or **See today** (this tab only; `X-As-Of`; a day before the latest count is read only until Edit). A day past today, or for the whole server: set `AS_OF_DATE` (it pins the default day and the calendar; Vercel → Settings → Environment Variables, then redeploy; locally `backend/.env`) and remove it afterwards |
+| "Open on today's date instead of the latest count" | `business_rules.default_day` (ADR-037), pinned by `tests/api/test_default_day.py` |
 | "Keep more (or less) history for past days" | `history_keep_days` in `business_rules.py` (each load is about 0.36 MB) |
 | "Change the past-day warning" | `frontend/src/components/PastEditDialog.tsx` (the boxes); the lock is `api/deps.edit_rules` + `lib/editLock.ts` |
 | "A new kind of bad row in an upload" | A repeat: already handled by `loader/rules.drop_repeats` (T32/T24). Anything else: a rule in `rules.py` with a trap ID, plus a check in `loader/check.py` if it could slip through silently |
 | "The second check blocks an upload" | The upload check lists which check and examples. Fix the file in BlueTide; if a check is wrong, `loader/check.py` + `tests/unit/loader/test_second_check.py` |
 | "Clear test or setup noise from Activity" | `scripts/clean_activity.py` (dry run first; `services/housekeeping.TEST_ACTORS`) |
 | "Undo a bad upload" | Data page → Undo load #N (`POST /loads/undo`); it puts back the previous load's files as a new load |
-| "Ask for the upload sooner or later" | `stale_data_days` (yellow banner) and `very_stale_data_days` (red) in `business_rules.py` |
+| "Ask for the upload sooner or later" | `stale_data_days` (the today strip's upload link) and `very_stale_data_days` (it turns red) in `business_rules.py`; the strip is `DateBanners` in `AppHeader.tsx` |
 | "Run in another time zone" | `business_timezone` in `business_rules.py` (tests in `tests/unit/test_config.py`) |
 | "Change how stock between the count and today is estimated" | `planning/projection.build_scenario` (`stock_now`) and `engine.py`; the bridge rows in `explain.breakdown`; pinned by `tests/golden/test_reconciliation.py` and `tests/unit/planning/test_real_calendar.py` |
 | "Count QA-HOLD as available" or "add a location" | `data/reference/locations.csv` (+ a laptop load) or the `locations` table. For a toggle, add a param to `planning/supply.py` |
@@ -201,7 +209,10 @@ Each row should be a small, tested change.
   - red, new statuses: **Out of stock** and **Overdue**;
   - a "View as of" switch, which keeps the assignment's Nov 16 reviewable.
 
-  Ishan also chose to stop counting handled notes whose date has passed (A25). Stale banners show after 7 and 14 days.
+  Ishan also chose to stop counting handled notes whose date has passed (A25).
+- **The app opens on the latest count's data date (Ishan, 2026-11-29, ADR-037):** "See today" switches to Boston's
+  date, in one strip that carries the stale-data warning (the upload link after 7 days, red after 14). The default
+  view shows no stale warning. "Back to today" is now "Back to latest count".
 - **Past days and undo (Ishan, 2026-11-29, ADR-035):** a year of loads is kept, so any day in the last year can be
   viewed after newer uploads. It uses Dana's knowledge as it is now, and opens read only; editing needs four boxes
   ticked. The last load can be undone.
