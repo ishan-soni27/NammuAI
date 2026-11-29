@@ -1,6 +1,7 @@
 # Data audit: every trap in the BlueTide exports, and the rule we apply
 
-This is the plain-English version of BUILD_PROMPT §5. Each trap has an ID (**T01–T31**). The same ID appears in
+This is the plain-English version of BUILD_PROMPT §5. Each trap has an ID (**T01–T32**; T32 and the general T24 cover
+problems a future export could have, ADR-036). The same ID appears in
 `data_issues.trap_id`, in code comments, and in test names, so any rule can be traced from the screen to the code to the test
 to the line in the export that needed it. The **golden facts (G01–G17)** at the bottom are numbers computed directly from the
 raw files. The test suite asserts them.
@@ -204,8 +205,9 @@ Classification order (§6.2): cancelled → transfer → credit → sample → o
 
 ### T24 Duplicate PO lines
 - **Found:** PO-260439 line 1 (BXE SHR-2630, 500 cs, open) and PO-260445 line 1 (MNP HAD-LOIN, 200 cs, open) each appear twice, identical.
-- **Rule:** drop exact duplicate rows and log them. Incoming must be 500 and 200, not 1,000 and 400.
-- **Test:** `test_T24_duplicate_po_lines_dropped` (P2) · golden G14.
+- **Rule:** drop exact duplicate rows and log them. Incoming must be 500 and 200, not 1,000 and 400. Since ADR-036 the
+  same PO and line with *different* values (not in today's file) keeps the row with less still to come and is flagged.
+- **Test:** `test_T24_duplicate_po_lines_dropped` (P2) · golden G14 · `test_the_same_po_line_with_two_quantities_keeps_less_still_to_come`.
 
 ### T25 PO statuses and partial receipts
 - **Found:** Received (271), Closed (86), Open (16 rows, 14 unique), Cancelled (4, including PO-260423 `Sal-Por6` 500 cs).
@@ -252,6 +254,32 @@ Classification order (§6.2): cancelled → transfer → credit → sample → o
 - **Test:** `test_T29_price_list_loaded_not_used` (P2).
 
 ---
+
+## Any file: rows that appear twice (ADR-036)
+
+### T32 Rows that appear twice
+- **Found:** not in today's files. A probe repeated rows through the real loader: stock, demand and incoming were
+  counted twice with no note, and a repeated customer or supplier failed the database save.
+- **Rule:** each file is matched on its own identifier:
+  - suppliers and customers by code;
+  - stock lots by item, building and lot in the latest night;
+  - sales lines by order and line;
+  - prices by item, tier and start date (items: T03; POs: T24).
+
+  An exact copy is left out with a note. The same identifier with different values keeps the conservative row (lots
+  the smaller quantity, sales lines the larger, the rest the first) and is flagged for Dana.
+- **Test:** `backend/tests/unit/loader/test_repeated_rows.py`.
+
+### The second check
+After the rules, `loader/check.py` looks at the clean data again with its own simpler logic:
+1. nothing twice;
+2. every reference exists;
+3. one stock night;
+4. sensible values (a warning only);
+5. every raw row is used or noted;
+6. a stock recount from the raw file matches.
+
+A failure of 1, 2, 3, 5 or 6 blocks the load. Today's data passes all six (`test_the_real_data_passes_every_check`).
 
 ## Golden facts (asserted in `backend/tests/golden/test_real_data.py`)
 

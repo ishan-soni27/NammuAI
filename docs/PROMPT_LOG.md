@@ -2064,3 +2064,63 @@ These still say 2026-11-26:
 **Decisions made (and by whom):** none yet; four questions are in the plan.
 **AI mistakes caught or corrected:** none. Note: my live smoke tests are the main source of the Activity noise.
 **Follow-ups:** Ishan's "go" and answers.
+
+## #54 | 2026-11-29 07:59 UTC (logged) | "go"
+**Prompt:** Go on #53's plan, with Claude's four recommendations:
+1. delete the setup loads;
+2. delete the housekeeping records too;
+3. conflicting repeats keep the conservative row;
+4. block on checks 1, 2, 3, 5 and 6, and warn on 4.
+
+**What changed (commits 4470090, 2e07553, 96fa9d8; no migration):**
+- **Rows that appear twice, in any file** (`rules.drop_repeats`, T32 and T24):
+  - suppliers and customers by code; lots by item, building and lot in the latest night; sales by order and line; POs
+    by PO and line; prices by item, tier and start date;
+  - exact copies are left out with a note;
+  - different values keep the conservative row (lots smaller, sales larger, POs less to come, others first) and are
+    flagged;
+  - 7 tests, on copies of the real files.
+- **The second check** (`loader/check.py`), six checks with their own logic:
+  1. unique; 2. references; 3. one night; 4. sane values (warns); 5. every raw row accounted for; 6. stock recount from
+     the raw file.
+  - Run in `build_dataset` and stored with each load.
+  - A blocking failure stops the upload check, load, undo, laptop loader and `write_load`.
+  - Shown on the Data page and in the upload check.
+  - The real data passes all six. 8 tests, each check catching its own problem when the rules are bypassed.
+- **Activity:**
+  - Imports (`GET /activity/imports`), Downloads (every CSV download recorded with who and the day, via `?by=`)
+    and Changes (tagged "while viewing …" for past-day edits);
+  - the events/errors list and the technical loads table are gone from the page.
+- **Clean-up on live:**
+  - `services/housekeeping.clean_activity` + `scripts/clean_activity.py`, a dry run first;
+  - removed 111 change records (all test runs, plus the housekeeping: 5 email confirmations, 5 date removals, 4 undos),
+    6 test uploads, setup loads #1 and #3–#10 (with their own 33,084 raw rows and 8,094 notes), 17 events and 733
+    request records.
+  - **Kept:** loads #2 and #11, Ishan's discarded upload, and the current load's 4,047 notes.
+- **Docs:** ADR-036; DATA_AUDIT (T32, the second check, T24 widened); A66–A68; CLAUDE.md (T01–T32, live checks are
+  read-only, playbook rows); README; DEMO_SCRIPT (the second check on Data, Activity wording).
+**Impact:**
+- 362 tests pass (21 new). ruff, build, lint and format are clean, and the raw files are unchanged.
+- **Local click-through on a throwaway SQLite with two loads:**
+  - Activity shows Imports, Downloads and Changes only;
+  - a download is recorded as Dana;
+  - the Data page and the upload check show the second check.
+- **Live (96fa9d8; read only after the clean-up):**
+  - Activity: two imports (Ishan's discarded upload; the laptop load of the Nov 15 count), no downloads, no changes;
+  - the second check passes all six (computed on load #11's stored files);
+  - "What we cleaned up" is still 4,047 notes; Nov 16 is unchanged (0 / 3 / 1 / 5 / 5 / 16); only loads #2 and #11
+    remain.
+**Decisions made (and by whom):**
+- Ishan: the four recommendations.
+- Claude: T32 as one new trap for all repeats; the six checks and their wording; computing the check for older loads
+  from their stored files; live checks are read-only from now on.
+**AI mistakes caught or corrected:**
+- **The first live clean-up hit Supabase's 2-minute statement limit** while deleting 33,084 raw rows (each one checks no
+  clean row points at it). It rolled back with nothing removed. Fixed by lifting the limit for that transaction only,
+  as pruning does; re-applied in 2.5 minutes.
+- **Two of my tests were wrong, not the code:**
+  - the "dropped row" test removed a credit line that already had a note;
+  - the "stored files" test's load had no reference seeds (live's does).
+- `EventLog` has no actor column: test events are found through their request IDs.
+- My earlier live smoke tests caused most of the Activity noise. They're now read-only (CLAUDE.md).
+**Follow-ups:** none.

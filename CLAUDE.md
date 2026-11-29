@@ -29,6 +29,8 @@ including tiny prompts, no-op prompts and prompts where you made a mistake. Log 
 - Small conventional commits (`feat(loader): …`, `fix(planning): …`, `test: …`, `docs: …`). Never commit `.env`.
 - Prove it works: run `pytest`, `ruff`, `npm run build` and `npm run lint`, and paste the key output.
 - Every find-and-replace edit asserts that it matched (the formatter reshapes code; an unchecked edit fails silently).
+- **Checks on the live site only read** (ADR-036). Anything that writes is tested locally on a throwaway database (e.g.
+  the two-load SQLite preview), never on Supabase, so Activity only ever shows real work.
 
 ## Boundaries (Ishan, ADR-032; never break these)
 1. **BlueTide owns every fact** (stock, sales, POs, receipts). Facts come only from uploaded BlueTide files; the app
@@ -74,7 +76,7 @@ including tiny prompts, no-op prompts and prompts where you made a mistake. Log 
    kept for the newest `raw_rows_keep_loads` (8) loads; load-run summaries forever (A51).
 6. Read raw CSVs as strings. They are CRLF. Use `Decimal`/numeric for quantities and money, and `date` for business
    dates.
-7. Trap IDs (T01–T31) and golden facts (G01–G17) appear in code comments, test names and `docs/DATA_AUDIT.md`.
+7. Trap IDs (T01–T32) and golden facts (G01–G17) appear in code comments, test names and `docs/DATA_AUDIT.md`.
 
 ## Where things are
 ```
@@ -87,7 +89,8 @@ data/raw/bluetide_*.csv      working copies of the 7 BlueTide exports (the lapto
 data/reference/*.csv         human-maintained seeds (pack sizes, lead times, locations, stockouts, excluded orders)
 backend/app/config/          settings.py (env; AS_OF_DATE is an optional override), business_rules.py (ALL tunable numbers;
                              rules_for(count, today) / rules_for_load; server_today), clock.py (Boston's date, ADR-034)
-backend/app/loader/          read_raw → rules (T01..T31) → normalize/classify/convert → write (one transaction; retention)
+backend/app/loader/          read_raw → rules (T01..T32) → normalize/classify/convert → check (the second check) → write
+                             (one transaction; retention)
                              → report; accumulate (sales history merge), history (read an earlier load's rows back)
 backend/app/planning/        PURE engine (no DB/clock/I/O): seasonality, demand, supply, projection, ordering, stuck,
                              explain (numbers-only breakdown + the late-PO instruction; ADR-033), storage (Harbor pallets
@@ -162,6 +165,9 @@ python3 scripts/profile_data.py
 | "Pretend today is a different day" | Any day in the last year: the header's **View as of** (this tab only; `X-As-Of`; a day before the latest count is read only until Edit). A day past today, or for the whole server: set `AS_OF_DATE` (Vercel → Settings → Environment Variables, then redeploy; locally `backend/.env`) and remove it afterwards |
 | "Keep more (or less) history for past days" | `history_keep_days` in `business_rules.py` (each load is about 0.36 MB) |
 | "Change the past-day warning" | `frontend/src/components/PastEditDialog.tsx` (the boxes); the lock is `api/deps.edit_rules` + `lib/editLock.ts` |
+| "A new kind of bad row in an upload" | A repeat: already handled by `loader/rules.drop_repeats` (T32/T24). Anything else: a rule in `rules.py` with a trap ID, plus a check in `loader/check.py` if it could slip through silently |
+| "The second check blocks an upload" | The upload check lists which check and examples. Fix the file in BlueTide; if a check is wrong, `loader/check.py` + `tests/unit/loader/test_second_check.py` |
+| "Clear test or setup noise from Activity" | `scripts/clean_activity.py` (dry run first; `services/housekeeping.TEST_ACTORS`) |
 | "Undo a bad upload" | Data page → Undo load #N (`POST /loads/undo`); it puts back the previous load's files as a new load |
 | "Ask for the upload sooner or later" | `stale_data_days` (yellow banner) and `very_stale_data_days` (red) in `business_rules.py` |
 | "Run in another time zone" | `business_timezone` in `business_rules.py` (tests in `tests/unit/test_config.py`) |

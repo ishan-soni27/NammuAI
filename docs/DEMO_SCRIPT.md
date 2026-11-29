@@ -81,7 +81,8 @@ for a year even after newer uploads (ADR-035). It then opens read only, with an 
 ## 4:00 to 4:45 · Suppliers: "BlueTide says 8 weeks, you say 12"
 - Click **Suppliers**. Bien Xanh Export Co. (Vietnam): **BlueTide says 8 weeks; you say 12 weeks to arrive**, plus a
   2-week cushion. "This is the number from your email. Change it here and every item from that supplier is recalculated."
-- Optional: **Activity** shows every change, who made it and when, with before and after.
+- Optional: **Activity** lists imports, downloads and changes: who, when, and before and after. The date you just
+  set (and cleared) is there under Dana's name.
 
 ## 4:45 to 6:00 · What you're stuck with
 - Back on Monday, right-hand list: **Atl salmon portion 6 oz skin-on (SAL-POR6)**, the Chilean salmon from Austral Frío.
@@ -123,7 +124,9 @@ for a year even after newer uploads (ADR-035). It then opens read only, with an 
 - Click **Start over** (don't load in the demo; it would change nothing anyway).
 
 ## 8:00 to 9:00 · Data: everything it didn't count, and why
-- On **Data**, open **What we cleaned up and why**: "4,047 notes from the latest load".
+- On **Data**, point at **Second check on the data in use: all 6 passed**. "After cleaning, the data is checked
+  again a different way. If something's wrong, the upload is stopped before it reaches Monday."
+- Open **What we cleaned up and why**: "4,047 notes from the latest load".
 - Pick four she'll recognise:
   - **Transfers recorded as sales**: 378 rows that moved stock between buildings, not sales;
   - **Samples as $0 orders**: 104;
@@ -149,7 +152,7 @@ for a year even after newer uploads (ADR-035). It then opens read only, with an 
 - **A slow first load or "couldn't reach the server":** wait 10 seconds and refresh. The site wakes up on the first call.
 - **A number looks different from this script:** check the header first. Is it viewing Nov 16? A new tab opens on
   today. Otherwise someone changed something (a handled note, a supplier setting, a PO date), or a newer upload moved
-  the count. **Activity** shows who changed what; undo it there or on the item page.
+  the count. **Activity** shows who changed what; undo it on the item page or On the way.
 - **"You can view from … to today" error:** the view date is outside the range. Use **Back to today**, then pick Nov
   16 again.
 - **Buttons are greyed out and the strip says "Read only":** newer files were loaded, so Nov 16 is now a past day.

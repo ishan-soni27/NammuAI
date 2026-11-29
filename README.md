@@ -73,6 +73,20 @@ times, a PO's real arrival date, "I've handled this one", and how many cases fit
   - each file can be up to 4.4 MB (the browser checks first);
   - "Start over" deletes the file.
 
+**Cleaning that holds up for future files** (ADR-036):
+- **Repeated rows, in any file:** an exact copy is left out with a note. The same lot, sales line, PO line, customer or
+  supplier with different values keeps the conservative row and is flagged for Dana.
+- **A second check runs after cleaning, with its own simpler logic:**
+  1. nothing twice;
+  2. every reference exists;
+  3. one stock night;
+  4. sensible values;
+  5. every raw row used or noted;
+  6. a stock recount from the raw file.
+
+  A failure blocks the load (odd values only warn). The Data page shows "Second check on the data in use: all 6
+  passed".
+
 | SHR-1620: why it's too late, as numbers | On the way: BlueTide's open POs, late ones first |
 |---|---|
 | ![Item page for SHR-1620: the numbers-only why, the 26-week chart, every lot](docs/images/item-shr-1620.png) | ![On the way: open PO lines with our date, BlueTide's date, and Set real date](docs/images/on-the-way.png) |
@@ -106,8 +120,8 @@ A 10-minute walkthrough for Dana is in [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.
 | **On the way** | BlueTide's open PO lines from the last upload: our date, BlueTide's date, late ones first. "Set real date". Read only otherwise. |
 | **Suppliers** | Time to arrive and cushion per supplier, in weeks ("BlueTide says 8 weeks, you say 12"). |
 | **Harbor** | Types how many cases fit on a pallet; sees pallets and dollars a month at $30 a pallet; keeps a table to download. |
-| **Data** | The weekly upload (check, then load), past uploads, and every data note: what the loader corrected or left out, with file and line. |
-| **Activity** | Every change: who, when, and before and after. |
+| **Data** | The weekly upload (check, then load), undo, past uploads, the second check on the data in use, and every data note: what the loader corrected or left out, with file and line. |
+| **Activity** | Imports, downloads for Excel, and changes (who, when, before and after). Nothing technical. |
 
 ---
 

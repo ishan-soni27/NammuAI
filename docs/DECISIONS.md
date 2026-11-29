@@ -49,6 +49,7 @@ Ishan owns every decision; "Claude proposed, Ishan approved" means the idea came
 | 033 | The "why" | Numbers only, linked to source tables; one instruction for late-PO items; the chart writes off lost sales |
 | 034 | Real calendar | **Today is Boston's date**; the numbers start at the count and are estimated up to today; red Out of stock and Overdue; "view as of" |
 | 035 | Past days, undo | **A year of loads kept** (compressed); any past day rebuilt from its load, read only until a four-box warning; undo the last load |
+| 036 | Clean data, checked | **Repeated rows caught in any file**; a **second check** on the cleaned data blocks a bad load; Activity = imports, downloads, changes |
 
 ---
 
@@ -1239,3 +1240,77 @@ strict warning" with 3–4 boxes, starting in read mode); details by Claude.
 - Dana needs "exactly what it showed that day": rebuild knowledge from the audit log (c).
 - The database outgrows the free tier: shorten `history_keep_days`.
 - BlueTide exports get bigger than 4.4 MB per file: accept zipped uploads, or upload straight to storage.
+
+## ADR-036 Repeated rows in any file, a second check on the cleaned data, and an Activity page of real activity
+**Date:** 2026-11-29 · **Decided by:** Ishan (prompt log #53–#54, "go" on Claude's four recommendations)
+
+**Context.**
+- **Ishan:** "If you notice duplicate item rows in future imports, it should clean the data correctly," and "build a
+  checker ... for the data after it has been cleaned to serve as a second check."
+- **A probe** (modified copies of the real files, in memory, through the real loader) showed the rules were written for
+  the problems in *today's* files (T01–T31). A repeated stock row, sales line or PO line with different values would
+  be counted twice with no note, and a repeated customer or supplier would fail the database save.
+- **Activity** mixed in my test runs (about 97 of 113 change records), loader events, and failed or undone setup loads.
+  Ishan: "Activity should only represent imports and exports and other changes."
+
+**Decision.**
+- **Rows that appear twice, in any file** (`loader/rules.drop_repeats`; T32, and T24 for POs). Each file is matched on
+  its own identifier:
+  - suppliers and customers by code;
+  - stock lots by item, building and lot within the latest night;
+  - sales lines by order and line;
+  - PO lines by PO and line;
+  - prices by item, tier and start date (items already had T03).
+
+  An exact copy is left out with a note. The same identifier with different values keeps the conservative row and is
+  flagged for Dana:
+  - lots keep the smaller quantity;
+  - sales lines keep the larger;
+  - PO lines keep the one with less still to come;
+  - the rest keep the first row.
+
+  The notes appear in "What we cleaned up" automatically.
+- **The second check** (`loader/check.py`) runs on every load, upload check, undo and laptop load, and doesn't reuse
+  the rules:
+  1. nothing appears twice;
+  2. everything points to something that exists;
+  3. the stock is from one night only;
+  4. numbers and dates look sensible;
+  5. every raw row is in the clean data or has a note;
+  6. stock per item and unit, recounted from the raw stock file, matches.
+
+  A failure of 1, 2, 3, 5 or 6 **blocks** (the upload check shows it, and the load, undo, laptop loader and database
+  write refuse); 4 warns. Results are stored with each load and shown on the Data page. Older loads get the check run
+  on their stored files.
+- **Activity** shows three lists:
+  - **Imports:** uploads and laptop loads in plain words (`GET /activity/imports`);
+  - **Downloads:** every CSV download is now recorded with who and for which day; the link carries `?by=`, because a
+    plain link can't send a header;
+  - **Changes:** with a tag when made on a past day.
+
+  Errors and loader events are still recorded, just not shown.
+- **Clean-up on live** (`scripts/clean_activity.py`, dry run first): removed my test records (111 change records, 6
+  uploads, 733 request records, 17 events) and setup loads #1 and #3–#10. "What we cleaned up" (the current load's
+  4,047 notes) and every number stayed the same.
+- **From now on, my checks on the live site only read.** Anything that writes is tested on a throwaway local
+  database.
+
+**Alternatives.**
+- (a) **Add a rule only when a new problem shows up:** that's what happened before. A problem nobody has seen yet would
+  be counted silently. Rejected.
+- (b) **Keep the later row of a conflicting pair** (the "newest export" view): not conservative for stock or demand.
+  Ishan chose the conservative row.
+- (c) **The second check warns instead of blocking:** a wrong count on Monday costs more than a delayed upload.
+  Rejected except for odd values.
+- (d) **Hide the noise instead of deleting it:** Ishan chose deletion.
+
+**Tradeoffs.**
+- A conflicting duplicate is resolved by rule, not by asking. Dana sees the flag, and BlueTide holds the truth.
+- The recount re-implements a small part of the cleaning on purpose. If BlueTide changes its stock file's shape, both
+  need updating.
+- The clean-up removed history of setup and test activity. It's recorded in the prompt log (#53–#54).
+
+**Revisit when.**
+- A new kind of problem appears that isn't a repeat (for example, a negative price): add a rule and a check.
+- Dana wants downloads or imports exported for an audit.
+
