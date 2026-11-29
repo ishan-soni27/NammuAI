@@ -2295,3 +2295,33 @@ do.
 `--apply`), that `env.py` runs online only (it also has offline mode), and named a Vercel build command I hadn't
 verified. All three were checked against the code and corrected before the commit.
 **Follow-ups:** push when Ishan says so (docs only; no deploy impact beyond a rebuild).
+
+## #59 | 2026-11-29 09:23 UTC (logged) | "Now write a separate .md file within docs that summarizes all of that into one simple file. I should be able to read this directly to the client ... It should not be very technical."
+**Prompt (simplified):** A separate, non-technical Markdown summary of `TECH_STACK.md` that Ishan can read aloud to
+Dana.
+**What changed (one commit; not pushed):**
+- **New `docs/OVERVIEW_FOR_DANA.md`** (about 990 words, six minutes aloud), addressed to Dana, with no file paths or
+  code. Its sections:
+  - what it is, and what it counts and doesn't;
+  - every number has a "why";
+  - BlueTide stays in charge;
+  - her week with it;
+  - which day she's looking at (the default day, See today, the reminders, past days, undo);
+  - cleaning BlueTide's files (32 kinds of problem, the second check);
+  - what it's built with (React, Python, Supabase, Vercel, each in one plain sentence; the password stays on the
+    server; about 370 automatic checks; free plans, so a slow first page);
+  - what it doesn't do yet (no login, no direct BlueTide link, no fresh ordering);
+  - what could come next (from PRIORITIES P1).
+- Linked from the README, `TECH_STACK.md` and CLAUDE.md.
+**Impact:** docs only. The invariant tests pass (27, including the repo-paths check).
+**Decisions made (and by whom):**
+- **Ishan:** a separate, simple file for Dana.
+- **Claude:**
+  - the name and the second-person voice ("you");
+  - tool names kept once each, so she recognises them if asked;
+  - no tables (they don't read aloud);
+  - nothing claimed that the code doesn't do (for example "no known way to connect" to BlueTide, as in ADR-032).
+**AI mistakes caught or corrected:** the first draft said a left-out file is reused only "if it hasn't changed" (any
+left-out file reuses last week's copy), and gave a four-minute read time for six minutes of text. Both were fixed before
+the commit.
+**Follow-ups:** push when Ishan says so.
