@@ -1980,3 +1980,26 @@ five notes back to "Pending Dana" and the assumptions A01/A02 back to pending, w
 **AI mistakes caught or corrected:** none. The earlier answer (#49) said Ishan "entered the lead times". More
 precisely: the values didn't change, only the confirmation notes.
 **Follow-ups:** Ishan: real or test reply?
+
+## #51 | 2026-11-29 07:15 UTC (logged) | "The email was not on November 26th tho ... The email was technically on November 19th. I think we should just remove the Last Changed part"
+**Prompt:** Dana's email was really Nov 19 (Ishan built the project on Nov 26). Remove the "Last changed" part.
+**What changed (commit c196216):**
+- Removed "Last changed by … on …" (and "Not changed yet") from Suppliers. Kept "Stored as N days to arrive and N days
+  of cushion".
+- Removed the same line from the item page's settings form, for consistency (same confusion).
+- Every change is still on the Activity page.
+**Impact:**
+- The website builds, lints and is formatted.
+- Live: Suppliers viewed as of Nov 16 has no "Last changed", and has five "Stored as" lines.
+**Fact recorded:** Dana's reply email was received **2026-11-19**, not 2026-11-26 (the date the project was built).
+These still say 2026-11-26:
+- `docs/client/dana-replies.md` ("received" and the email);
+- ASSUMPTIONS (11 mentions), DECISIONS (5), CLAUDE.md (1);
+- the notes in `data/reference/vendor_settings_seed.csv` (4);
+- the five live supplier notes ("Confirmed by Dana 2026-11-26"), shown in each Note box on Suppliers.
+**Decisions made (and by whom):**
+- Ishan: remove "Last changed".
+- Claude: removed it from the item settings too.
+- Asked whether to correct the email date to Nov 19 everywhere above. Past prompt-log entries stay as written.
+**AI mistakes caught or corrected:** none.
+**Follow-ups:** Ishan: correct the date to Nov 19 everywhere?
