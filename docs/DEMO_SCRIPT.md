@@ -23,9 +23,12 @@ button behind a four-box warning.
    up.
 2. Open the site and type **Dana** when it asks who's using it. The header reads "Monday, November 16, 2026 · BlueTide
    count of Sun Nov 15 (yesterday)", with a small **See today** button next to it and no strip below.
-3. Have BlueTide's stock and sales exports at hand (`data/raw/bluetide_inventory_on_hand.csv`,
+3. Click **See today** and note that day's counts for the 6:00 step: the top line, the tiles (Out of stock, Too late,
+   Overdue, Order this week, Order soon, Fine) and the strip's "N days after BlueTide's latest count". They change
+   with the date, so this script doesn't list them. Then click **Back to latest count**.
+4. Have BlueTide's stock and sales exports at hand (`data/raw/bluetide_inventory_on_hand.csv`,
    `bluetide_sales_lines.csv`) for the upload step.
-4. Open the Monday screen with nothing expanded, and close other tabs.
+5. Open the Monday screen with nothing expanded, and close other tabs.
 
 ## 0:00 to 1:00 · Monday: the two questions in one sentence
 - **Say:** "This replaces your Monday spreadsheet. Read the top line."
@@ -99,14 +102,13 @@ button behind a four-box warning.
 ## 6:00 to 7:00 · See today: where things stand on the real date
 - **Say:** "You don't have to wait for Monday. It opens on your last upload, and one click shows where things stand
   today."
-- Click **See today** in the header (it shows today's date, for example "See today (Fri Nov 27)"). What changes, and
-  why (the numbers move with the date, so check them the morning of the demo; these are from Fri Nov 27):
+- Click **See today** in the header (the button shows today's date). What changes, and why:
   - **The estimate since the count.** BlueTide's count is still Sun Nov 15, so stock since then is estimated from
-    expected sales and scheduled orders, and shown next to the count. The strip says so: "Showing today, Fri Nov 27:
-    12 days after BlueTide's latest count. Stock since then is estimated."
+    expected sales and scheduled orders, and shown next to the count. The strip says so: "Showing today, {today}:
+    {N} days after BlueTide's latest count. Stock since then is estimated."
   - **Overdue and out of stock.** Order-by dates that have passed since Nov 16 turn **Overdue**, and anything the
-    estimate says has run out turns **Out of stock**: "1 item is probably out of stock now. 5 items will run out
-    before a new order can arrive. 7 orders are overdue."
+    estimate says has run out turns **Out of stock**. The counts change with the date: use the ones you noted before
+    the demo (step 3).
   - **The stale-data warning** lives in the same strip. After a week it adds **Upload this week's files**, and after
     two weeks it turns red.
 - Open **SHR-2125** under **Out of stock**:
