@@ -2218,3 +2218,40 @@ The upload link in the today strip shows only after `stale_after_days`.
 - Ishan's "push", then read-only checks on live: health `as_of` 2026-11-16, and Monday's counts.
 - The "no shortage end date" branch of the new Why text is defensive: every 0 / Too late item has one. It has no test
   of its own.
+
+## #57 | 2026-11-29 09:10 UTC (logged) | "Good work. Two small things, then push ... If calendar_today is 2026-11-16, AS_OF_DATE is set in Vercel: stop and tell me."
+**Prompt:**
+1. Add a unit test, using `tests/unit/planning/builders.py`, for the Why's "Order at least 0" detail when there's no
+   shortage end date.
+2. DEMO_SCRIPT: replace the specific See today counts with a line saying they change with the date, and add a "Before
+   the demo" step that notes them.
+3. Commit, push, and check live (read only): health's `calendar_today` is the real date, and the See today button
+   appears.
+
+Ishan also answered #56's questions: keep ADR-037 as is, and keep the screenshots.
+**What changed (commits dde7bdb, 6fdcabf; pushed 3cfdd1e..6fdcabf):**
+- `test_order_at_least_zero_says_what_is_on_order_covers_it` (`tests/unit/planning/test_engine_rules.py`):
+  - SHR-1620's shape, built with the builders: Too late, 0 to order, a PO ending the shortage on day 12;
+  - it pins both sentences;
+  - then the same plan's `breakdown()` with `back_in_stock_date=None`: the detail is the first sentence only, and
+    the number stays 0.
+  - The engine always sets that date on a short item (`projection.build_scenario`), so the branch can only be
+    reached this way.
+- DEMO_SCRIPT:
+  - new "Before the demo" step 3: open See today, note the top line, the tiles and "N days after", then Back to
+    latest count;
+  - the 6:00 step no longer lists counts, and the strip text is a template ({today}, {N}).
+**Impact:**
+- 371 tests pass (1 new). ruff, build, lint and format are clean.
+- **Live (6fdcabf, read only: GET requests only):**
+  - health: `as_of` 2026-11-16, `calendar_today` 2026-11-29 (today's real date, so `AS_OF_DATE` isn't set on
+    Vercel), `calendar_days_since_count` 14;
+  - the Monday counts: 3 Too late, 1 Overdue, 5 this week, 5 soon, 16 Fine, $108,799, with no strip;
+  - "See today (Sun Nov 29)" appears. Clicking it shows the yellow strip "Showing today, Sun Nov 29: 14 days after
+    BlueTide's latest count. Stock since then is estimated." with the upload link, and 2 / 5 / 7 / 3 / 6 / 7;
+  - Back to latest count returns to Nov 16 with no strip;
+  - no page errors and no non-GET API calls.
+**Decisions made (and by whom):** Ishan: the two changes; keep ADR-037 and the screenshots. Claude: the test reaches
+the branch through `breakdown()` with the plan's own inputs.
+**AI mistakes caught or corrected:** none.
+**Follow-ups:** none.
