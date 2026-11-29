@@ -6,7 +6,9 @@ GET    /imports/{id}
 PUT    /imports/{id}/files/{slot}?name=  upload one file (the CSV as the raw request body)
 POST   /imports/{id}/check               the dry run: what would change, blockers, warnings
 POST   /imports/{id}/load                load it, with the check's one-time code
-DELETE /imports/{id}                     discard it
+DELETE /imports/{id}                     discard it (its file bytes are deleted too)
+GET    /loads/undo                       what "Undo the last load" would do, or why it can't (ADR-035)
+POST   /loads/undo                       undo it ({"load_run_id": the latest load's id})
 
 Each file goes in its own request (Vercel caps a request at 4.5 MB). See services/import_service.py.
 """
@@ -69,3 +71,14 @@ def load_import(
 @router.delete("/imports/{upload_id}", response_model=s.ImportOut)
 def discard_import(upload_id: int, db: Session = Depends(get_db)) -> s.ImportOut:
     return svc.discard(db, upload_id)
+
+
+@router.get("/loads/undo", response_model=s.UndoPreviewOut)
+def undo_preview(db: Session = Depends(get_db)) -> s.UndoPreviewOut:
+    return svc.undo_preview(db)
+
+
+@router.post("/loads/undo", response_model=s.UndoOut)
+def undo_last_load(body: s.UndoIn, db: Session = Depends(get_db)) -> s.UndoOut:
+    """Put back the previous load's files (a new load) and mark the latest one "undone" (ADR-035)."""
+    return svc.undo_last_load(db, body.load_run_id)

@@ -41,6 +41,8 @@ class DatabaseHealth:
     schema_ready: bool  # False until `alembic upgrade head` has run
     last_load_at: datetime | None  # finish time of the latest successful load run
     snapshot_date: date | None = None  # its BlueTide stock count date ("today" is the day after)
+    history_from: date | None = None  # the earliest day "view as of" can show (ADR-035)
+    count_dates: tuple[date, ...] = ()  # every count that can be viewed, oldest first (the header names it)
 
 
 def check_database() -> DatabaseHealth:
@@ -60,6 +62,7 @@ def check_database() -> DatabaseHealth:
                     .order_by(LoadRun.id.desc())
                     .limit(1)
                 ).first()
+                earliest, counts = _history(conn) if latest is not None else (None, ())
             except ProgrammingError:
                 # Connected, but the tables don't exist yet (migrations not run).
                 logger.warning("database reachable but schema missing; run `alembic upgrade head`")
@@ -76,4 +79,25 @@ def check_database() -> DatabaseHealth:
         schema_ready=True,
         last_load_at=latest.finished_at,
         snapshot_date=date.fromisoformat(snapshot) if snapshot else None,
+        history_from=earliest,
+        count_dates=counts,
     )
+
+
+def _history(conn: object) -> tuple[date | None, tuple[date, ...]]:
+    """The earliest viewable day and the counts that can be viewed (services/planning_inputs), or nothing
+    if the history table isn't there yet (before migration 0008)."""
+    from app.config.business_rules import get_business_rules, server_today
+    from app.services.planning_inputs import history_from, succeeded_loads
+
+    try:
+        earliest = history_from(conn, server_today(), get_business_rules().history_keep_days)  # type: ignore[arg-type]
+    except ProgrammingError:
+        return None, ()
+    # The counts behind every viewable day: from the one in effect on the first day, then every later one.
+    all_counts = sorted({x.snapshot_date for x in succeeded_loads(conn) if x.snapshot_date})  # type: ignore[arg-type]
+    if earliest is None:
+        return None, tuple(all_counts[-1:])
+    start = max((c for c in all_counts if c < earliest), default=None)
+    counts = [c for c in all_counts if start is None or c >= start]
+    return earliest, tuple(counts)

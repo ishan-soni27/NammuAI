@@ -14,6 +14,7 @@ import logging
 import time
 from collections import Counter
 from datetime import date, timedelta
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -23,6 +24,7 @@ from app.config.business_rules import BusinessRules
 from app.db import models as m
 from app.errors import AppError
 from app.loader.normalize import canonical_code
+from app.loader.types import CleanDataset
 from app.planning.calendar import add_months, season_markers
 from app.planning.engine import plan
 from app.planning.stuck import TAG_ORDER, lot_tags
@@ -106,9 +108,17 @@ def all_items(session: Session, rules: BusinessRules) -> list[s.ItemCard]:
     ]
 
 
-def resolve_item_code(session: Session, raw: str) -> str:
-    """Find an item by code, case- and space-insensitively, or by a recorded variant ("shr-1620 ", T02)."""
+def resolve_item_code(session: Session, raw: str, dataset: CleanDataset | None = None) -> str:
+    """Find an item by code, case- and space-insensitively, or by a recorded variant ("shr-1620 ", T02).
+    On a past day (`dataset`, ADR-035) it looks in that load's items instead of the latest."""
     code = canonical_code(raw)
+    if dataset is not None:
+        if any(i.item_code == code for i in dataset.items):
+            return code
+        alias_code = next((a.item_code for a in dataset.aliases if a.alias_code == raw), None)
+        if alias_code is not None:
+            return alias_code
+        raise AppError(404, "item_not_found", f"Item {raw.strip()!r} isn't in that day's BlueTide files.")
     if session.get(m.Item, code) is not None:
         return code
     alias = session.get(m.ItemAlias, raw)
@@ -122,19 +132,29 @@ def _points(scenario: Scenario) -> list[s.PointOut]:
 
 
 def item_detail(session: Session, rules: BusinessRules, raw_code: str) -> s.ItemDetailOut:
-    code = resolve_item_code(session, raw_code)
-    result, _ = current_plan(session, rules)
-    plan_ = next(p for p in result.items if p.item.item_code == code)
+    result, context = current_plan_and_context(session, rules)
+    past = context.dataset  # a past day: that load's own lots, aliases and buildings (ADR-035)
+    code = resolve_item_code(session, raw_code, past)
+    plan_ = next((p for p in result.items if p.item.item_code == code), None)
+    if plan_ is None:
+        raise AppError(404, "item_not_found", f"We couldn't find item {raw_code.strip()!r}.")
     handled = handled_notes_by_item(session, rules)
     as_of = result.as_of
     six_month_line = add_months(as_of, rules.six_month_line_months)
 
-    locations = {loc.code: loc for loc in session.scalars(select(m.Location)).all()}
-    # BlueTide's lots for this item, as the latest upload has them (the plan counts the same rows).
-    lot_rows = sorted(
-        session.scalars(select(m.InventoryLot).where(m.InventoryLot.item_code == code)).all(),
-        key=lambda r: (r.expiry_date or date.max, r.lot_no),
+    # BlueTide's lots for this item, as the upload behind this day has them (the plan counts the same
+    # rows): the database for the latest load, the rebuilt files for a past day.
+    locations: dict[str, Any] = (
+        {loc.code: loc for loc in past.locations}
+        if past
+        else {loc.code: loc for loc in session.scalars(select(m.Location)).all()}
     )
+    found_lots: list[Any] = (
+        [lot for lot in past.lots if lot.item_code == code]
+        if past
+        else list(session.scalars(select(m.InventoryLot).where(m.InventoryLot.item_code == code)).all())
+    )
+    lot_rows = sorted(found_lots, key=lambda r: (r.expiry_date or date.max, r.lot_no))
     lots_out = []
     for row in lot_rows:
         loc = locations.get(row.location_code)
@@ -237,7 +257,12 @@ def item_detail(session: Session, rules: BusinessRules, raw_code: str) -> s.Item
             else None
         ),
         aliases=sorted(
-            a.alias_code for a in session.scalars(select(m.ItemAlias).where(m.ItemAlias.item_code == code))
+            a.alias_code
+            for a in (
+                [a for a in past.aliases if a.item_code == code]
+                if past
+                else session.scalars(select(m.ItemAlias).where(m.ItemAlias.item_code == code))
+            )
         ),
         handled_notes=[presenters.handled_out(f, as_of=rules.as_of_date) for f in flags],
         season_markers=[

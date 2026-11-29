@@ -12,7 +12,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import request_rules
+from app.api.deps import edit_rules, request_rules
 from app.api.v1 import schemas as s
 from app.config.business_rules import BusinessRules
 from app.db.session import get_db
@@ -30,13 +30,13 @@ def harbor_storage(
 
 @router.post("/harbor-storage/rows", response_model=s.HarborOut)
 def add_rows(
-    body: s.HarborRowsIn, db: Session = Depends(get_db), rules: BusinessRules = Depends(request_rules)
+    body: s.HarborRowsIn, db: Session = Depends(get_db), rules: BusinessRules = Depends(edit_rules)
 ) -> s.HarborOut:
     return harbor_service.add_rows(db, rules, body)
 
 
 @router.delete("/harbor-storage/rows/{row_id}", response_model=s.HarborOut)
 def delete_row(
-    row_id: int, db: Session = Depends(get_db), rules: BusinessRules = Depends(request_rules)
+    row_id: int, db: Session = Depends(get_db), rules: BusinessRules = Depends(edit_rules)
 ) -> s.HarborOut:
     return harbor_service.delete_row(db, rules, row_id)

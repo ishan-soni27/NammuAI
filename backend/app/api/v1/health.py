@@ -46,6 +46,8 @@ def health(
         else None,
         stale_after_days=rules.stale_data_days,
         very_stale_after_days=rules.very_stale_data_days,
+        history_from=db_health.history_from,
+        count_dates=list(db_health.count_dates),
         last_load_at=db_health.last_load_at,
         version=(settings.git_commit[:7] or "local"),
     )

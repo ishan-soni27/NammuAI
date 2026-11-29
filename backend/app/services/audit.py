@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import AuditLog, EventLog, RequestLog
 from app.db.session import DatabaseNotConfiguredError, get_engine
-from app.logging_setup import DEFAULT_ACTOR, actor_var, request_id_var
+from app.logging_setup import DEFAULT_ACTOR, actor_var, past_edit_var, request_id_var
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +66,15 @@ def record_change(
         )
     )
     logger.info("audited change", extra={"action": action, "entity": f"{entity_type}:{entity_id}"})
+    viewed = past_edit_var.get()
+    if viewed:  # made while viewing a past day, with editing turned on (ADR-035): say so on Activity
+        record_event(
+            session,
+            level="WARNING",
+            source="api",
+            event="past_day_edit",
+            details={"viewed_as_of": viewed, "action": action, "entity": f"{entity_type}:{entity_id}"},
+        )
 
 
 def record_event(session: Session, *, level: str, source: str, event: str, details: dict[str, Any]) -> None:

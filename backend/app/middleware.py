@@ -38,7 +38,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.errors import error_response
-from app.logging_setup import DEFAULT_ACTOR, actor_var, request_id_var
+from app.logging_setup import DEFAULT_ACTOR, actor_var, past_edit_var, request_id_var
 
 logger = logging.getLogger("app.request")
 
@@ -99,6 +99,10 @@ class RequestContextMiddleware:
         actor = actor_for(headers.get("x-actor"), headers.get("user-agent"))
         rid_token = request_id_var.set(request_id)
         actor_token = actor_var.set(actor)
+        # Editing while viewing a past day (ADR-035): api/deps.edit_rules only lets such a change through
+        # with this header; services/audit.record_change notes it in the event log.
+        past_edit = headers.get("x-as-of") if headers.get("x-past-edit", "").lower() == "confirmed" else None
+        past_token = past_edit_var.set((past_edit or "")[:10] or None)
 
         start = time.perf_counter()
         status_code = 500
@@ -149,6 +153,7 @@ class RequestContextMiddleware:
                 await anyio.to_thread.run_sync(_write_logs, row, error_details)
             request_id_var.reset(rid_token)
             actor_var.reset(actor_token)
+            past_edit_var.reset(past_token)
 
 
 def _write_logs(row: dict, error_details: dict | None) -> None:

@@ -20,7 +20,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Body, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import request_rules
+from app.api.deps import edit_rules, request_rules
 from app.api.v1 import schemas as s
 from app.config.business_rules import BusinessRules
 from app.db import models as m
@@ -72,7 +72,7 @@ def mark_handled(
     item_code: str,
     body: s.HandledIn,
     db: Session = Depends(get_db),
-    rules: BusinessRules = Depends(request_rules),
+    rules: BusinessRules = Depends(edit_rules),
 ) -> s.HandledNoteOut:
     """Dana: "I want to be able to tell it 'I've handled this one'" (00:09:45, §6.10).
 
@@ -112,6 +112,7 @@ def clear_handled(
     note_id: int,
     body: s.HandledClearIn | None = Body(default=None),
     db: Session = Depends(get_db),
+    _rules: BusinessRules = Depends(edit_rules),  # the past-day lock (ADR-035)
 ) -> s.HandledNoteOut:
     """Clear a handled note. Notes are never deleted, only cleared, so the history stays (§6.10)."""
     flag = db.get(m.HandledFlag, note_id)
@@ -142,7 +143,7 @@ def update_item_settings(
     item_code: str,
     body: s.ItemSettingsPatchIn,
     db: Session = Depends(get_db),
-    rules: BusinessRules = Depends(request_rules),
+    rules: BusinessRules = Depends(edit_rules),
 ) -> s.ItemSettingsOut:
     """Per-item overrides: "this item is still active" (revive a dormant item), or its own cushion."""
     code = planning_service.resolve_item_code(db, item_code)

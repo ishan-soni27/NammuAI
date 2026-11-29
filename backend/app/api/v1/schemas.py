@@ -55,6 +55,12 @@ class HealthResponse(BaseModel):
     days_since_count: int | None = Field(default=None, description="How old the stock count is, in days.")
     stale_after_days: int | None = Field(default=None, description="Ask for this week's upload after this.")
     very_stale_after_days: int | None = Field(default=None, description="The reminder turns red after this.")
+    history_from: date | None = Field(
+        default=None, description="The earliest day 'view as of' can show (a year of loads is kept, ADR-035)."
+    )
+    count_dates: list[date] = Field(
+        default_factory=list, description="BlueTide counts that can be viewed, oldest first (ADR-035)."
+    )
     last_load_at: datetime | None = Field(
         description="When BlueTide data was last loaded successfully (UTC). Null before the first load."
     )
@@ -562,6 +568,9 @@ class LoadRunOut(BaseModel):
     git_sha: str | None
     files: list[dict[str, Any]]
     summary: dict[str, Any]
+    restored_from_run_id: int | None = None  # an undo: this load put back that load's files (ADR-035)
+    undone_at: datetime | None = None
+    undone_by: str | None = None
 
 
 class RuleOut(BaseModel):
@@ -628,7 +637,7 @@ class ImportLoadIn(BaseModel):
 class ImportOut(BaseModel):
     id: int
     kind: Literal["bluetide"]
-    status: Literal["open", "checked", "loaded", "failed", "discarded"]
+    status: Literal["open", "checked", "loaded", "failed", "discarded", "undone"]
     created_at: datetime
     created_by: str
     slots: list[ImportSlotOut]
@@ -637,3 +646,35 @@ class ImportOut(BaseModel):
     confirm_code: str | None  # only after a check with nothing blocking
     load_run_id: int | None
     error: str | None
+    max_file_bytes: int = Field(default=0, description="The largest file one upload can take (per file).")
+
+
+class LoadBriefOut(BaseModel):
+    """One load, as the undo dialog describes it."""
+
+    load_run_id: int
+    snapshot_date: date | None
+    loaded_at: datetime | None
+    loaded_by: str = Field(description='Who loaded it: a name, "the laptop loader", or "undo".')
+
+
+class UndoPreviewOut(BaseModel):
+    """What "Undo the last load" would do (ADR-035), or why it can't."""
+
+    possible: bool
+    reason: str | None = None
+    undo: LoadBriefOut | None = Field(default=None, description="The load that would be undone.")
+    restore: LoadBriefOut | None = Field(default=None, description="The load whose files come back.")
+
+
+class UndoIn(BaseModel):
+    load_run_id: int = Field(
+        description="The load to undo: must still be the latest (a stale page is refused)."
+    )
+
+
+class UndoOut(BaseModel):
+    undone_load_run_id: int
+    restored_from_run_id: int
+    new_load_run_id: int
+    snapshot_date: date

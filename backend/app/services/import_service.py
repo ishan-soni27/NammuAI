@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -31,6 +32,7 @@ from app.config.settings import get_settings
 from app.db import models as m
 from app.db.sql import utc_now
 from app.errors import AppError
+from app.loader import history
 from app.loader.accumulate import SalesMerge, merge_sales
 from app.loader.history import raw_file_from_run
 from app.loader.pipeline import build_dataset, snapshot_date_of
@@ -83,6 +85,7 @@ def _out(db: Session, up: m.Upload) -> s.ImportOut:
         confirm_code=up.confirm_code if up.status == "checked" else None,
         load_run_id=up.load_run_id,
         error=up.error,
+        max_file_bytes=MAX_FILE_BYTES,
     )
 
 
@@ -131,14 +134,18 @@ def put_file(db: Session, upload_id: int, slot: str, file_name: str, content: by
         raise AppError(409, "import_closed", f"Import #{upload_id} is {up.status}. Start a new one.")
     if len(content) > MAX_FILE_BYTES:
         raise AppError(
-            413, "file_too_big", f"{file_name} is over 4.4 MB. Split it, or ask us to raise the limit."
+            413,
+            "file_too_big",
+            f"{file_name} is over 4.4 MB, the limit for one file. For sales lines, export fewer months (the "
+            "app keeps the older history); otherwise ask Ishan to raise the limit.",
         )
     if not content.strip():
         raise AppError(422, "file_empty", f"{file_name} is empty.")
     if slot not in RAW_FILES:
         raise AppError(404, "unknown_slot", f"There's no BlueTide file called {slot!r}.")
     try:
-        rows = len(read_raw_bytes(content, RAW_FILES[slot], slot, check=True).records)
+        # The file's own name in any message ("budget.csv doesn't look like ..."), not BlueTide's.
+        rows = len(read_raw_bytes(content, file_name[:200], slot, check=True).records)
     except RawFileError as error:
         raise AppError(422, "wrong_file", str(error)) from error
     existing = db.execute(
@@ -170,6 +177,8 @@ def discard(db: Session, upload_id: int) -> s.ImportOut:
     if up.status == "loaded":
         raise AppError(409, "already_loaded", "That import was loaded; load a newer one to replace it.")
     up.status, up.confirm_code = "discarded", None
+    # A discarded file is never used: delete its bytes now (name, size, sha256 and rows stay in the log).
+    db.execute(update(m.UploadFile).where(m.UploadFile.upload_id == up.id).values(content=None))
     _touch(up)
     record_change(
         db, action="import.discard", entity_type="import", entity_id=str(up.id), before=None, after=None
@@ -208,8 +217,10 @@ def _assemble(
                 "Start a new upload."
             )
             continue
+        encoding = "utf-8"
         if slot in uploaded:
             raw[slot] = read_raw_bytes(uploaded[slot].content or b"", name, slot, check=True)
+            encoding = raw[slot].encoding
             source = "uploaded"
             if slot == "sales_lines":
                 # Sales accumulate: this week's file wins line by line; older lines it no longer lists
@@ -233,6 +244,7 @@ def _assemble(
                 "previous_rows": previous.get("rows") if previous else None,
                 "sha256": raw[slot].sha256,
                 "same_as_last": bool(previous and previous.get("sha256") == raw[slot].sha256),
+                "encoding": encoding,
             }
         )
     texts = (last.reference if last else None) or (reference_texts() if REFERENCE_DIR.exists() else None)
@@ -328,6 +340,13 @@ def _check_bluetide(db: Session, up: m.Upload) -> dict[str, Any]:
             report["warnings"].append(
                 f"{f['label']}: {f['rows']:,} rows, less than half of last time ({prev:,}). "
                 "Is it the full export?"
+            )
+    for f in files:
+        if f.get("encoding", "utf-8") != "utf-8":
+            report["warnings"].append(
+                f"{f['label']}: this file was saved by Excel as plain CSV (Windows characters), so it was "
+                "read that way. Excel may also have changed dates or codes: export straight from BlueTide "
+                "if you can."
             )
     if all(f["same_as_last"] for f in files):
         report["warnings"].append("These are the same files as the last load: nothing will change.")
@@ -426,6 +445,7 @@ def load(db: Session, upload_id: int, confirm_code: str) -> s.ImportOut:
             reference.vendor_settings,
             use_copy=False,
             keep_loads=rules.raw_rows_keep_loads,
+            keep_history_days=rules.history_keep_days,
         )
     except Exception as error:
         fail_load_run(engine, run_id, error)  # type: ignore[arg-type]
@@ -452,3 +472,137 @@ def load(db: Session, upload_id: int, confirm_code: str) -> s.ImportOut:
     )
     db.commit()
     return _out(db, up)
+
+
+# ---- Undo the last load (ADR-035) ---------------------------------------------------------------------
+#
+# Dana loaded the wrong files. Undo puts back the files of the load before it, as a NEW load (so the
+# writer, retention and traceability work exactly as for any load), and marks the undone load (and its
+# upload) "undone". The sales history comes back as it was, so a wrong sales file leaves nothing behind.
+# What Dana told the app (lead times, PO dates, notes, pallets) is untouched.
+#
+# The loads that count are "originals" (an upload or the laptop loader, not an undo), succeeded and not
+# undone. Undo pops the newest original and restores the one before; doing it again pops that one too.
+
+
+def _originals(db: Session) -> list[m.LoadRun]:
+    return list(
+        db.scalars(
+            select(m.LoadRun)
+            .where(m.LoadRun.status == "succeeded", m.LoadRun.restored_from_run_id.is_(None))
+            .order_by(m.LoadRun.id)
+        ).all()
+    )
+
+
+def _brief(db: Session, run: m.LoadRun) -> s.LoadBriefOut:
+    upload = db.scalars(select(m.Upload).where(m.Upload.load_run_id == run.id)).first()
+    snapshot = (run.summary or {}).get("snapshot_date")
+    return s.LoadBriefOut(
+        load_run_id=run.id,
+        snapshot_date=snapshot,
+        loaded_at=run.finished_at,
+        loaded_by=upload.updated_by if upload else "the laptop loader",
+    )
+
+
+def _undo_plan(db: Session) -> tuple[m.LoadRun, m.LoadRun] | str:
+    """(the load to undo, the load to put back), or why there's nothing to undo."""
+    originals = _originals(db)
+    if len(originals) < 2:
+        return "There's only one load, so there's nothing before it to go back to."
+    top, base = originals[-1], originals[-2]
+    if not (history.has_inputs(db, base.id) or history.files_of_run(db, base.id, base.files)):
+        return f"Load #{base.id}'s files are no longer kept, so it can't be put back."
+    return top, base
+
+
+def undo_preview(db: Session) -> s.UndoPreviewOut:
+    found = _undo_plan(db)
+    if isinstance(found, str):
+        return s.UndoPreviewOut(possible=False, reason=found)
+    top, base = found
+    return s.UndoPreviewOut(possible=True, undo=_brief(db, top), restore=_brief(db, base))
+
+
+def undo_last_load(db: Session, load_run_id: int) -> s.UndoOut:
+    found = _undo_plan(db)
+    if isinstance(found, str):
+        raise AppError(409, "nothing_to_undo", found)
+    top, base = found
+    if load_run_id != top.id:
+        raise AppError(
+            409, "not_the_latest", f"Load #{load_run_id} isn't the latest load any more. Reload the page."
+        )
+    _fail_stale_runs(db)
+    files = history.files_of_run(db, base.id, base.files)
+    if files is None:
+        raise AppError(409, "nothing_to_undo", f"Load #{base.id}'s files are no longer kept.")
+    # Rows keep the load they first came in with (the base load, or earlier for carried-over sales).
+    files = {
+        slot: replace(
+            f,
+            records=tuple(
+                replace(r, source=replace(r.source, origin=r.source.origin or base.id)) for r in f.records
+            ),
+        )
+        for slot, f in files.items()
+    }
+    texts = base.reference or (top.reference or None)
+    if not texts:
+        raise AppError(409, "nothing_to_undo", "The reference seeds for that load aren't stored.")
+    reference = load_reference_from_texts(texts)
+    rules = rules_for_load(snapshot_date_of(files))
+    result = build_dataset(files, reference, rules)
+    engine = db.get_bind()
+    db.commit()  # the load runs in its own single transaction (loader/write.py)
+    run_id = start_load_run(
+        engine,  # type: ignore[arg-type]
+        result,
+        rules,
+        get_settings().git_commit or "undo",
+        texts,
+        restored_from_run_id=base.id,
+    )
+    try:
+        write_load(
+            engine,  # type: ignore[arg-type]
+            run_id,
+            result,
+            reference.vendor_settings,
+            use_copy=False,
+            keep_loads=rules.raw_rows_keep_loads,
+            keep_history_days=rules.history_keep_days,
+        )
+    except Exception as error:
+        fail_load_run(engine, run_id, error)  # type: ignore[arg-type]
+        raise AppError(
+            500, "undo_failed", "The undo failed and nothing was changed. The error is on the Activity page."
+        ) from error
+    actor = current_actor()
+    undone = db.scalars(
+        select(m.LoadRun).where(
+            m.LoadRun.status == "succeeded",
+            (m.LoadRun.id == top.id) | (m.LoadRun.restored_from_run_id == top.id),
+        )
+    ).all()
+    for run in undone:
+        run.status, run.undone_at, run.undone_by = "undone", utc_now(), actor  # type: ignore[assignment]
+    db.execute(update(m.Upload).where(m.Upload.load_run_id == top.id).values(status="undone"))
+    before = {"load_run_id": top.id, "snapshot_date": (top.summary or {}).get("snapshot_date")}
+    after = {
+        "restored_from_run_id": base.id,
+        "new_load_run_id": run_id,
+        "snapshot_date": result.dataset.snapshot_date.isoformat(),
+    }
+    record_change(
+        db, action="load.undo", entity_type="load_run", entity_id=str(top.id), before=before, after=after
+    )
+    db.commit()
+    clear_cache()
+    return s.UndoOut(
+        undone_load_run_id=top.id,
+        restored_from_run_id=base.id,
+        new_load_run_id=run_id,
+        snapshot_date=result.dataset.snapshot_date,
+    )

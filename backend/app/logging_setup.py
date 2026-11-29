@@ -38,6 +38,8 @@ DEFAULT_ACTOR = "Dana"  # BUILD_PROMPT §8.5: X-Actor defaults to "Dana" (no log
 # Context for the current request. Defaults apply outside a request (loader CLI, startup).
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 actor_var: ContextVar[str | None] = ContextVar("actor", default=None)
+# The past day being edited (X-As-Of with X-Past-Edit: confirmed; ADR-035), so the audit adds an event.
+past_edit_var: ContextVar[str | None] = ContextVar("past_edit", default=None)
 
 
 class ContextFilter(logging.Filter):
