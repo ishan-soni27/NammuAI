@@ -60,6 +60,7 @@ from app.db.models import (
 )
 from app.db.sql import utc_now
 from app.loader import history
+from app.loader.check import blocking_failures
 from app.loader.types import LoadResult, SourceRef, VendorSettingSeed
 
 logger = logging.getLogger("app.loader")
@@ -233,6 +234,11 @@ def write_load(
     count is older than this are dropped. None = keep them all.
     """
     d = result.dataset
+    failed = blocking_failures(result.checks)
+    if failed:  # the second check (ADR-036): never write data it says is wrong
+        raise RuntimeError(
+            "the second check failed: " + "; ".join(f"{c.title} ({c.problems})" for c in failed)
+        )
     with engine.begin() as conn:
         # Supabase cancels any statement running longer than 2 minutes. Streaming ~16,500 raw
         # rows from a slow home connection can take longer, so lift that limit for THIS
@@ -492,4 +498,5 @@ def _summary_json(result: LoadResult, summary: WriteSummary) -> dict[str, Any]:
         "vendor_settings_seeded": summary.vendor_settings_seeded,
         "vendor_settings_kept": summary.vendor_settings_kept,
         "pruned_load_runs": list(summary.pruned_load_runs),
+        "checks": [c.as_dict() for c in result.checks],
     }

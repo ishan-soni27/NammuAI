@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
@@ -148,6 +149,116 @@ def parse_dates(record: RawRecord, columns: list[str], issues: IssueLog) -> dict
     return parsed
 
 
+# ---- Rows that appear twice, in any file (T32 / T24 / T03; ADR-036) ------------------------------
+#
+# Today's files only repeat item rows (T03) and PO rows (T24), but a future export could repeat anything. A
+# repeated row would be counted twice (stock, demand or incoming doubled), so every file is matched on its own
+# identifier: suppliers and customers by code, stock lots by item, building and lot within the latest night,
+# sales lines by order and line, PO lines by PO and line, prices by item, tier and start date.
+#   - an exact copy (same values) is left out, with a note;
+#   - the same identifier with different values keeps the CONSERVATIVE row (Ishan 2026-11-29: the one that
+#     makes a stockout less likely) and flags the other for Dana to check in BlueTide.
+
+
+def _number(record: RawRecord, column: str) -> Decimal | None:
+    try:
+        return parse_decimal(record.get(column))
+    except ValueError:
+        return None
+
+
+def smaller(column: str) -> Callable[[RawRecord, RawRecord], RawRecord]:
+    """Prefer the row with the smaller number in `column` (an unreadable number never wins)."""
+
+    def pick(a: RawRecord, b: RawRecord) -> RawRecord:
+        x, y = _number(a, column), _number(b, column)
+        if x is None:
+            return b if y is not None else a
+        return b if y is not None and y < x else a
+
+    return pick
+
+
+def larger(column: str) -> Callable[[RawRecord, RawRecord], RawRecord]:
+    """Prefer the row with the larger number in `column` (an unreadable number never wins)."""
+
+    def pick(a: RawRecord, b: RawRecord) -> RawRecord:
+        x, y = _number(a, column), _number(b, column)
+        if x is None:
+            return b if y is not None else a
+        return b if y is not None and y > x else a
+
+    return pick
+
+
+def _still_to_come(record: RawRecord) -> Decimal | None:
+    ordered, received = _number(record, "qty_ordered"), _number(record, "qty_received")
+    return None if ordered is None else ordered - (received or ZERO)
+
+
+def less_to_come(a: RawRecord, b: RawRecord) -> RawRecord:
+    """Prefer the PO row with less still to come (an unreadable one never wins)."""
+    x, y = _still_to_come(a), _still_to_come(b)
+    if x is None:
+        return b if y is not None else a
+    return b if y is not None and y < x else a
+
+
+def _line_key(raw: str) -> str:
+    text = raw.strip()
+    return str(int(text)) if text.isdigit() else text.upper()
+
+
+def drop_repeats(
+    records: Iterable[RawRecord],
+    key: Callable[[RawRecord], Hashable],
+    issues: IssueLog,
+    *,
+    trap: str,
+    rule: str,
+    what: Callable[[RawRecord], str],
+    prefer: Callable[[RawRecord, RawRecord], RawRecord] | None = None,
+    why: str = "the first one",
+    item_code: Callable[[RawRecord], str | None] = lambda _r: None,
+) -> list[RawRecord]:
+    """One row per identifier (see the block comment above). `prefer(a, b)` returns the row to keep when the
+    values differ; None keeps the first. Order is kept: a winner takes its identifier's first position."""
+    kept: dict[Hashable, RawRecord] = {}
+    for record in records:
+        k = key(record)
+        first = kept.get(k)
+        if first is None:
+            kept[k] = record
+            continue
+        if record.data == first.data:
+            issues.add(
+                record.source,
+                trap,
+                rule,
+                "info",
+                "excluded",
+                f"{what(record)} appears again on line {record.source.line} with the same values (first on "
+                f"line {first.source.line}); the copy is left out so it isn't counted twice.",
+                item_code=item_code(record),
+            )
+            continue
+        winner = prefer(first, record) if prefer else first
+        loser = record if winner is first else first
+        kept[k] = winner
+        issues.add(
+            loser.source,
+            trap,
+            f"{rule}_differs",
+            "warning",
+            "flagged",
+            f"{what(record)} appears twice with different values (lines {first.source.line} and "
+            f"{record.source.line}). Kept line {winner.source.line} ({why}) and left out line "
+            f"{loser.source.line}. Check which is right in BlueTide.",
+            item_code=item_code(record),
+        )
+    return list(kept.values())
+
+
 def _unreadable(
     record: RawRecord, issues: IssueLog, problem: Exception, item_code: str | None = None
 ) -> None:
@@ -175,7 +286,15 @@ _VENDOR_TYPE_MESSAGES = {
 def build_vendors(raw: RawFile, ref: ReferenceData, issues: IssueLog) -> list[CleanVendor]:
     seeds = {s.vendor_code: s for s in ref.vendor_settings}
     vendors: list[CleanVendor] = []
-    for record in raw.records:
+    records = drop_repeats(
+        raw.records,
+        lambda r: r.get("vendor_code").strip().upper(),
+        issues,
+        trap="T32",
+        rule="repeated_supplier",
+        what=lambda r: f"Supplier {r.get('vendor_code').strip()}",
+    )
+    for record in records:
         code = record.get("vendor_code").strip().upper()
         name = record.get("vendor_name").strip()
         lead_raw = record.get("lead_time_days")
@@ -531,7 +650,15 @@ def finalize_items(
 
 def build_customers(raw: RawFile, issues: IssueLog) -> list[CleanCustomer]:
     customers = []
-    for record in raw.records:
+    records = drop_repeats(
+        raw.records,
+        lambda r: r.get("customer_code").strip(),
+        issues,
+        trap="T32",
+        rule="repeated_customer",
+        what=lambda r: f"Customer {r.get('customer_code').strip()}",
+    )
+    for record in records:
         customers.append(
             CleanCustomer(
                 customer_code=record.get("customer_code").strip(),
@@ -631,7 +758,18 @@ def build_lots(
                 )
 
     lots: list[CleanLot] = []
-    for record in snapshots[latest_text]:
+    latest_rows = drop_repeats(
+        snapshots[latest_text],
+        _lot_key,
+        issues,
+        trap="T32",
+        rule="repeated_lot",
+        what=lambda r: "Lot {2} of {0} at {1}".format(*_lot_key(r)),
+        prefer=smaller("qty"),
+        why="the smaller quantity, so stock isn't overstated",
+        item_code=lambda r: _lot_key(r)[0],
+    )
+    for record in latest_rows:
         try:
             lot = _build_lot(record, latest, items, by_location, issues, aliases, rules)
         except ValueError as problem:
@@ -833,7 +971,18 @@ def build_sales(
 ) -> list[CleanSale]:
     excluded_orders = {o.order_no for o in ref.excluded_orders}
     sales: list[CleanSale] = []
-    for record in raw.records:
+    records = drop_repeats(
+        raw.records,
+        lambda r: (r.get("order_no").strip().upper(), _line_key(r.get("line_no"))),
+        issues,
+        trap="T32",
+        rule="repeated_sales_line",
+        what=lambda r: f"Sales order {r.get('order_no').strip()} line {r.get('line_no').strip()}",
+        prefer=larger("qty"),
+        why="the larger quantity, so demand isn't understated",
+        item_code=lambda r: canonical_code(r.get("item_code")),
+    )
+    for record in records:
         src = record.source
         try:
             code = aliases.resolve(record.get("item_code"), src, issues)  # T02
@@ -955,23 +1104,20 @@ def build_po_lines(
     rules: BusinessRules,
 ) -> list[CleanPOLine]:
     lines: list[CleanPOLine] = []
-    first_seen: dict[str, SourceRef] = {}
-    for record in raw.records:
-        src = record.source
-        # T24: exact duplicate rows would double the incoming quantity (1,000 instead of 500).
-        if record.row_hash in first_seen:
-            issues.add(
-                src,
-                "T24",
-                "duplicate_po_row",
-                "info",
-                "excluded",
-                f"Exact duplicate of line {first_seen[record.row_hash].line} "
-                f"({record.get('po_no')} line {record.get('line_no')}); dropped so it isn't counted twice.",
-                item_code=canonical_code(record.get("item_code")),
-            )
-            continue
-        first_seen[record.row_hash] = src
+    # T24: a repeated PO line would double the incoming quantity (1,000 instead of 500). Today's file has
+    # exact copies; the same line with different values keeps the one with less still to come (ADR-036).
+    records = drop_repeats(
+        raw.records,
+        lambda r: (r.get("po_no").strip().upper(), _line_key(r.get("line_no"))),
+        issues,
+        trap="T24",
+        rule="duplicate_po_row",
+        what=lambda r: f"{r.get('po_no').strip()} line {r.get('line_no').strip()}",
+        prefer=less_to_come,
+        why="the one with less still to come, so incoming stock isn't overstated",
+        item_code=lambda r: canonical_code(r.get("item_code")),
+    )
+    for record in records:
         try:
             line = _build_po_line(record, items, vendor_codes, issues, aliases, rules)
         except ValueError as problem:
@@ -1150,7 +1296,19 @@ def build_prices(raw: RawFile, item_codes: set[str], issues: IssueLog) -> list[C
         "Price list loaded for phase 2 (Marco's pricing questions); not used by the ordering screen.",
     )
     prices: list[CleanPrice] = []
-    for record in raw.records:
+    records = drop_repeats(
+        raw.records,
+        lambda r: (
+            canonical_code(r.get("item_code")),
+            r.get("price_tier").strip().upper(),
+            r.get("effective_from").strip(),
+        ),
+        issues,
+        trap="T32",
+        rule="repeated_price",
+        what=lambda r: f"Price {r.get('price_tier').strip()} for {r.get('item_code').strip()}",
+    )
+    for record in records:
         code = canonical_code(record.get("item_code"))
         try:
             price = parse_decimal(record.get("price"))

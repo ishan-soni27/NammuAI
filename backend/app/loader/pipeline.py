@@ -19,6 +19,7 @@ from datetime import date
 
 from app.config.business_rules import BusinessRules
 from app.loader import rules as R
+from app.loader.check import second_check
 from app.loader.types import CleanDataset, FileStats, IssueLog, LoadResult, RawFile, ReferenceData
 
 
@@ -78,6 +79,8 @@ def build_dataset(raw: dict[str, RawFile], ref: ReferenceData, business_rules: B
         issues=tuple(issues.issues),
         raw_files=tuple(raw.values()),
         file_stats=tuple(_file_stats(f, stored_by_file[f.file_name], issues) for f in raw.values()),
+        # The second check (ADR-036): the finished clean data, looked at again with its own simpler logic.
+        checks=second_check(dataset, tuple(issues.issues), raw),
     )
 
 

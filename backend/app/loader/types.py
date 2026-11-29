@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 Severity = Literal["info", "warning", "error"]
 Action = Literal["excluded", "corrected", "flagged"]
@@ -341,3 +341,4 @@ class LoadResult:
     issues: tuple[Issue, ...]
     raw_files: tuple[RawFile, ...]
     file_stats: tuple[FileStats, ...]
+    checks: tuple[Any, ...] = ()  # the second check (loader/check.py, ADR-036): Check objects

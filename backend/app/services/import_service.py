@@ -34,6 +34,7 @@ from app.db.sql import utc_now
 from app.errors import AppError
 from app.loader import history
 from app.loader.accumulate import SalesMerge, merge_sales
+from app.loader.check import blocking_failures
 from app.loader.history import raw_file_from_run
 from app.loader.pipeline import build_dataset, snapshot_date_of
 from app.loader.read_raw import RAW_FILES, RawFileError, read_raw_bytes
@@ -297,6 +298,12 @@ def _check_bluetide(db: Session, up: m.Upload) -> dict[str, Any]:
     rules = rules_for_load(snapshot_date_of(raw))
     result = build_dataset(raw, load_reference_from_texts(texts), rules)
     d = result.dataset
+    # The second check (ADR-036): a failed blocking check stops the load; the others are warnings.
+    report["checks"] = [c.as_dict() for c in result.checks]
+    for c in result.checks:
+        if not c.passed:
+            target = blockers if c.blocks else report["warnings"]
+            target.append(f"Second check failed: {c.title.lower()} ({c.problems:,}): {'; '.join(c.examples)}")
     last = _last_run(db)
     current = (last.summary or {}).get("snapshot_date") if last else None
     today = server_today()
@@ -434,6 +441,8 @@ def load(db: Session, upload_id: int, confirm_code: str) -> s.ImportOut:
     reference = load_reference_from_texts(texts)
     rules = rules_for_load(snapshot_date_of(raw))  # the files' own data date: the day after their count
     result = build_dataset(raw, reference, rules)
+    if blocking_failures(result.checks):
+        raise AppError(409, "blocked", "The second check failed. Check the files again to see why.")
     engine = db.get_bind()
     db.commit()  # the load runs in its own single transaction (loader/write.py)
     run_id = start_load_run(engine, result, rules, get_settings().git_commit or "web import", texts)  # type: ignore[arg-type]
@@ -567,6 +576,13 @@ def undo_last_load(db: Session, load_run_id: int) -> s.UndoOut:
     reference = load_reference_from_texts(texts)
     rules = rules_for_load(snapshot_date_of(files))
     result = build_dataset(files, reference, rules)
+    failed = blocking_failures(result.checks)
+    if failed:
+        raise AppError(
+            409,
+            "nothing_to_undo",
+            f"Load #{base.id}'s files fail the second check: {failed[0].title.lower()}.",
+        )
     engine = db.get_bind()
     db.commit()  # the load runs in its own single transaction (loader/write.py)
     run_id = start_load_run(

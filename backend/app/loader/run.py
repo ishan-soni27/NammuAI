@@ -28,6 +28,7 @@ from app.config.business_rules import rules_for_load
 from app.config.settings import REPO_ROOT, get_settings
 from app.db.session import make_engine
 from app.loader.accumulate import merge_sales
+from app.loader.check import blocking_failures
 from app.loader.history import last_succeeded_run, raw_file_from_run
 from app.loader.pipeline import build_dataset, snapshot_date_of
 from app.loader.read_raw import read_all_raw
@@ -103,6 +104,16 @@ def main(argv: list[str] | None = None) -> int:
     reference = load_reference()
     result = build_dataset(raw, reference, rules)
     d = result.dataset
+    for c in result.checks:  # the second check (ADR-036)
+        level = logging.INFO if c.passed else (logging.ERROR if c.blocks else logging.WARNING)
+        logger.log(
+            level,
+            "second check",
+            extra={"check": c.key, "passed": c.passed, "problems": c.problems, "examples": list(c.examples)},
+        )
+    if blocking_failures(result.checks):
+        logger.error("the second check failed: nothing was written (see the lines above)")
+        return 1
     logger.info(
         "rules applied",
         extra={

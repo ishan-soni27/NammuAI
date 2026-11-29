@@ -47,6 +47,7 @@ TRAP_TITLES: dict[str, str] = {
     "T29": "Price list quirks",
     "T30": "Received date is not age",
     "T31": "Lots disappear between nights",
+    "T32": "Rows that appear twice (stock, sales, customers, suppliers, prices)",
 }
 
 
@@ -136,6 +137,15 @@ def render_report(
             + ", ".join(f"{k} {v:,}" for k, v in summary.clean_rows.items())
             + ".",
         ]
+
+    # The second check (loader/check.py, ADR-036).
+    lines += ["", "## Second check (the clean data looked at again)", ""]
+    lines += ["| Check | Result | Problems | Blocks a load | Examples |", "|---|---|---|---|---|"]
+    for c in result.checks:
+        lines.append(
+            f"| {c.title} | {'passed' if c.passed else 'FAILED'} | {c.problems:,} | "
+            f"{'yes' if c.blocks else 'no (warns)'} | {'; '.join(c.examples) or '–'} |"
+        )
 
     grouped: dict[tuple[str, str, str, str], list[str]] = defaultdict(list)
     for issue in result.issues:
