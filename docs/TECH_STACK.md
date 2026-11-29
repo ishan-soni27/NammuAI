@@ -556,6 +556,7 @@ Test names carry trap IDs (T01–T32) and golden-fact IDs (G01–G17), so a rule
 | `docs/WEEKLY_LOOP.md` | Between uploads (See today), past days and undo, cleaning that holds up for future files |
 | `docs/PROMPT_LOG.md` | Every prompt to Claude: what changed, the impact, who decided, and the AI's mistakes |
 | `docs/TECH_STACK.md` | This file |
+| `docs/OVERVIEW_FOR_DANA.md` | A plain-English summary of this file, written to be read aloud to Dana |
 | `docs/images/` | The README's four screenshots |
 | `docs/client/` | Copies of the assignment, the kickoff transcript, the email to Dana and her replies |
 | `kestrel-bay/` | The client's original zip contents, untouched (checked by `data/raw_checksums.sha256`) |

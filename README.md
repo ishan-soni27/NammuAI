@@ -375,6 +375,7 @@ python3 scripts/compare_answer_key.py         # the engine next to the spec's an
 | [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | The 10-minute walkthrough for Dana |
 | [`docs/WEEKLY_LOOP.md`](docs/WEEKLY_LOOP.md) | Between uploads (See today), past days and undo, cleaning for future files |
 | [`docs/TECH_STACK.md`](docs/TECH_STACK.md) | Every tool, library and config file, and what each part of the backend, frontend and scripts does |
+| [`docs/OVERVIEW_FOR_DANA.md`](docs/OVERVIEW_FOR_DANA.md) | The same, in plain English, to read aloud to Dana |
 | [`docs/client/`](docs/client/) | The assignment, kickoff transcript, the email to Dana and her replies |
 | [`kestrel-bay/`](kestrel-bay/) | The client's original files, untouched (working copies in `data/raw/`) |
 | `archive/system-of-record` (git tag) | The cut Phase 6 record-keeping (ADR-032) |
