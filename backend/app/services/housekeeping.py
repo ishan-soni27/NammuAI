@@ -16,9 +16,10 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from sqlalchemy import Connection, and_, delete, func, or_, select, update
+from sqlalchemy import Connection, and_, delete, func, or_, select, text, update
 
 from app.db import models as m
+from app.loader.write import LOAD_STATEMENT_TIMEOUT
 
 # Actor names my test runs and click-throughs used (prompt log); none is a real person.
 TEST_ACTORS: tuple[str, ...] = (
@@ -111,6 +112,10 @@ def clean_activity(conn: Connection, setup_loads: Iterable[int], *, apply: bool)
     if not apply:
         return out
 
+    if conn.dialect.name == "postgresql":
+        # Deleting a load's raw rows makes Postgres confirm no clean row points at each one, which can
+        # pass Supabase's 2-minute statement limit. Lift it for THIS transaction only, as pruning does.
+        conn.execute(text(f"SET LOCAL statement_timeout = '{LOAD_STATEMENT_TIMEOUT}'"))
     conn.execute(delete(audit).where(audit_where))
     if upload_ids:
         conn.execute(delete(files).where(files.c.upload_id.in_(upload_ids)))
