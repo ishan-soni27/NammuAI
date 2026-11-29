@@ -1845,3 +1845,34 @@ have"), and on an opened card only when the count was older than the day shown.
 **AI mistakes caught or corrected:** none. Hindsight: hiding the number behind a click since ADR-033 was a gap that I
 should have flagged.
 **Follow-ups:** none.
+
+## #45 | 2026-11-29 00:44 UTC (logged) | "undo load #7 on live to clean up the duplicate"
+**Prompt:** Undo load #7 on live (a second load of the same Nov 15 files, made by the Nov 26 website check).
+**What changed:**
+- **Undone on live** with `POST /loads/undo {"load_run_id": 7}` (actor "Claude (for Ishan)", 18 s):
+  - #7 is "undone";
+  - new load #8 puts back #6's files (the laptop load), and the undo is audited as `load.undo`.
+  - Today (Sat Nov 28: 2 out of stock / 4 too late / 8 overdue / 3 / 6 / 7) and Nov 16 (0 / 3 / 1 / 5 / 5 / 16)
+    were identical before and after.
+- **Found while checking:** the stored copies are 1.06 MB a load, not 0.36 MB.
+  - Cause: the copies of earlier loads are rebuilt from raw_rows, whose JSON keys Postgres returns in its own order.
+    The row hashes were computed in BlueTide's column order, so the encoder stored every hash (exact, but three
+    times bigger).
+  - Fix (commit below): encode in BlueTide's known header order (`history.HEADERS`) when it reproduces the hashes.
+    A new test reorders the real sales file the way Postgres does and checks it stores no hashes and is under
+    0.4 MB.
+  - ADR-035 now notes the first copies.
+**Impact:**
+- 340 tests pass and ruff is clean.
+- New copies are about 0.36 MB, which is about 19 MB a year as documented.
+- The six copies already on live (loads 2–8) stay at about 1.06 MB each, about 6 MB in all, and decode the same.
+- **Live loads now:**
+  - #2, #4, #5 and #6 are all the same Nov 15 files (from setup on Nov 25–26), and #8 restores #6;
+  - "Undo load #6" is offered next. It would change nothing either.
+**Decisions made (and by whom):**
+- Ishan: undo #7.
+- Claude: only #7, not #2, #4 and #5 (not asked); fix the size now rather than leave ADR-035 wrong.
+**AI mistakes caught or corrected:** ADR-035 and #43 said 0.36 MB a load from a local measurement on files read from
+CSV. On live, copies are rebuilt from Postgres raw rows, so they were 1.06 MB. I measured on the real database and
+fixed it.
+**Follow-ups:** optional: undo #6, #5 and #4 the same way to leave one Nov 15 load (no number changes).

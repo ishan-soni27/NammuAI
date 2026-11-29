@@ -13,6 +13,7 @@ file with one extra (made-up) order, loaded when it IS next week (today Mon Nov 
 
 from __future__ import annotations
 
+import gzip
 import json
 from datetime import date
 
@@ -265,3 +266,25 @@ def test_start_over_deletes_the_files_bytes(api: TestClient, db_engine: Engine) 
             text("SELECT content, file_name FROM upload_files WHERE upload_id = :u"), {"u": upload}
         ).one()
     assert content is None and name == "items.csv"  # the log keeps the name, not the file
+
+
+def test_rows_read_back_in_postgres_key_order_still_encode_small() -> None:
+    # Postgres (JSONB) gives a raw row's keys back sorted by length, then name, not in BlueTide's column order.
+    # The hashes were computed in BlueTide's order, so the copy is encoded in that order and stores none of them.
+    raw = read_raw_bytes(
+        (RAW / RAW_FILES["sales_lines"]).read_bytes(), "bluetide_sales_lines.csv", "sales_lines"
+    )
+    jsonb = RawFile(
+        raw.logical_name,
+        raw.file_name,
+        raw.sha256,
+        tuple(
+            RawRecord(r.source, dict(sorted(r.data.items(), key=lambda kv: (len(kv[0]), kv[0]))), r.row_hash)
+            for r in raw.records
+        ),
+    )
+    encoded = history.encode_file(jsonb)
+    doc = json.loads(gzip.decompress(encoded))
+    assert doc["hashes"] == {} and len(encoded) < 400_000
+    back = history.decode_file(encoded, "sales_lines", raw.file_name, raw.sha256)
+    assert [(r.data, r.row_hash) for r in back.records] == [(r.data, r.row_hash) for r in raw.records]

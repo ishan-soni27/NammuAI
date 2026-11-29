@@ -23,6 +23,114 @@ from app.db import models as m
 from app.loader.read_raw import RAW_FILES, row_hash
 from app.loader.types import RawFile, RawRecord, SourceRef
 
+# BlueTide's header row for each export, in its order (data/raw, 2026-11). A row's hash is computed over its
+# values in this order; rows read back from raw_rows come in Postgres' own key order instead. Encoding in the
+# header order lets decode_file recompute the hash rather than store it (0.36 MB a load instead of 1.06 MB).
+HEADERS: dict[str, tuple[str, ...]] = {
+    "items": (
+        "item_code",
+        "description",
+        "category",
+        "storage",
+        "pack_size",
+        "sell_uom",
+        "vendor_code",
+        "shelf_life_months",
+        "status",
+        "upc",
+        "default_bin",
+        "created_date",
+    ),
+    "inventory_on_hand": (
+        "snapshot_date",
+        "item_code",
+        "description",
+        "location",
+        "lot_no",
+        "qty",
+        "uom",
+        "pack_date",
+        "expiry_date",
+        "received_date",
+        "unit_cost",
+        "vendor_lot_ref",
+    ),
+    "sales_lines": (
+        "order_no",
+        "line_no",
+        "order_date",
+        "ship_date",
+        "customer_code",
+        "customer_name",
+        "item_code",
+        "item_description",
+        "qty",
+        "uom",
+        "unit_price",
+        "ext_price",
+        "status",
+        "salesperson",
+    ),
+    "purchase_orders": (
+        "po_no",
+        "line_no",
+        "vendor_code",
+        "item_code",
+        "order_date",
+        "expected_date",
+        "qty_ordered",
+        "qty_received",
+        "uom",
+        "unit_cost",
+        "status",
+        "incoterms",
+        "container_no",
+        "buyer",
+    ),
+    "vendors": (
+        "vendor_code",
+        "vendor_name",
+        "country",
+        "lead_time_days",
+        "payment_terms",
+        "currency",
+        "contact_email",
+        "phone",
+        "address",
+    ),
+    "customers": (
+        "customer_code",
+        "customer_name",
+        "customer_type",
+        "salesperson",
+        "city",
+        "state",
+        "credit_limit",
+        "payment_terms",
+        "delivery_route",
+        "tax_id",
+        "created_date",
+    ),
+    "price_list": ("item_code", "price_tier", "price", "uom", "effective_from", "effective_to"),
+}
+
+
+def _column_order(raw: RawFile) -> list[str]:
+    """The column order that reproduces the most row hashes: BlueTide's header order (any extra columns
+    after it), or the order the rows came in. Checked on the first rows; a row that still differs keeps its
+    own stored hash."""
+    seen = list(dict.fromkeys(k for r in raw.records for k in r.data))
+    header = HEADERS.get(raw.logical_name, ())
+    candidates = [seen]
+    if header:
+        candidates.insert(0, [c for c in header if c in seen] + [c for c in seen if c not in header])
+
+    def matches(columns: list[str]) -> int:
+        sample = raw.records[:200]
+        return sum(row_hash({c: r.data[c] for c in columns if c in r.data}) == r.row_hash for r in sample)
+
+    return max(candidates, key=matches)
+
 
 def last_succeeded_run(conn: Connection | Session) -> Any:
     """(id, files) of the newest successful load, or None."""
@@ -66,7 +174,7 @@ def encode_file(raw: RawFile) -> bytes:
     """gzip(JSON) of one file: the columns once, then [line, origin, value, ...] per row (None = no such
     column in that row). A row hash is stored only where recomputing it wouldn't match (a row whose
     columns came in a different order), so decoding is exact. About 0.36 MB for all seven files."""
-    columns = list(dict.fromkeys(k for r in raw.records for k in r.data))
+    columns = _column_order(raw)
     rows, hashes = [], {}
     for i, r in enumerate(raw.records):
         rows.append([r.source.line, r.source.origin, *(r.data.get(c) for c in columns)])
