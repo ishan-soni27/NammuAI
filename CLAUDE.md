@@ -91,7 +91,7 @@ BUILD_PROMPT.md              spec (source of truth, overridden where DECISIONS /
 kestrel-bay/                 ORIGINAL client zip, untouched
 docs/client/                 ASSIGNMENT.md, KICKOFF_TRANSCRIPT.md, email-to-dana.md, dana-replies.md
 docs/                        PROMPT_LOG, DECISIONS (ADRs), ASSUMPTIONS, DATA_AUDIT, DATA_LOAD_REPORT, DEMO_SCRIPT, PRIORITIES,
-                             images/ (README screenshots)
+                             WEEKLY_LOOP, TECH_STACK (every tool, config file and module), images/ (README screenshots)
 data/raw/bluetide_*.csv      working copies of the 7 BlueTide exports (the laptop loader reads these)
 data/reference/*.csv         human-maintained seeds (pack sizes, lead times, locations, stockouts, excluded orders)
 backend/app/config/          settings.py (env; AS_OF_DATE is an optional override), business_rules.py (ALL tunable numbers;
