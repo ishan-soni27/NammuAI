@@ -1,16 +1,20 @@
 # Kestrel Bay ordering
 
 A web app that **replaces Dana Okafor's Monday spreadsheet**. Dana is VP Purchasing at Kestrel Bay Seafood, a frozen
-seafood distributor in New Bedford. Every Monday she uploads BlueTide's exports, everything recalculates, and one
-screen answers her two questions:
+seafood distributor in New Bedford. The app opens on one screen that answers her two questions:
 
 1. **What will run out before a new order can arrive?**
 2. **What am I stuck with?** That means stock inside the six-month line, expired or dead stock, and long stock at Harbor
    Cold Storage, which charges by the pallet.
 
+Last December the 16/20 shrimp ran out ten days before Christmas. With the files Kestrel Bay sent, the app shows
+SHR-1620 running out on Dec 14 again, because BlueTide dates its 600-case PO with the old 8-week lead time. At
+Vietnam's real 12 weeks, it lands Jan 25.
+
 It counts only stock she can sell and real customer demand, and every number clicks through to the lots, orders and
-POs behind it. **BlueTide stays the system of record.** The app stores only what BlueTide doesn't know: real lead
-times, a PO's real arrival date, "I've handled this one", and how many cases fit on a pallet.
+POs behind it. Each Monday she uploads BlueTide's latest exports and everything recalculates. **BlueTide stays the
+system of record.** The app stores only what BlueTide doesn't know: real lead times, a PO's real arrival date, "I've
+handled this one", and how many cases fit on a pallet.
 
 ![The Monday screen: a one-line summary, red/yellow/green tiles, What to order grouped by status, and What you're stuck with](docs/images/monday.png)
 
@@ -54,6 +58,14 @@ and a one-time load is out of date by the next one.
    Every change is audited.
 4. **Order.** She orders the way she does today, by phone and in BlueTide. Next Monday's upload brings the PO in, and
    her handled note offers to clear itself.
+
+### Why it's built this way
+Dana said that if the app tells her something she doesn't believe, she needs to click in and see why, or she'll go
+back to her spreadsheet. So every number on screen is one the engine actually used, and each one leads to the rows
+behind it. The planning engine is pure Python, with no database, clock or AI in it, so the same inputs always give
+the same answer and every rule has a test. The exports are cleaned by rules, never by hand: the original files are
+never changed, and every row the loader corrects or leaves out is logged with its file, line and reason. And BlueTide
+stays the record, so nothing Dana's team already enters is entered twice (ADR-032).
 
 **Between uploads, looking back, and future files:** the See today view, past days and undo, and cleaning that holds
 up are in [`docs/WEEKLY_LOOP.md`](docs/WEEKLY_LOOP.md).
@@ -182,27 +194,32 @@ Monday spreadsheet (ADR-032). The code is on the git tag `archive/system-of-reco
 ## Key assumptions
 Every default, where it came from, and whether Dana confirmed it: [`docs/ASSUMPTIONS.md`](docs/ASSUMPTIONS.md)
 (A01–A68; A27–A45 retired with the cut). The ones that move the numbers most:
-- **Lead times are the upper end of Dana's ranges:** Vietnam 12 weeks (BlueTide says 8), Chile 6, Canada 2, Alaska 4,
-  Maine 3, plus a cushion of 2 weeks for imports and 1 week otherwise. Dana confirmed these by email.
-- **A late PO is not counted as coming** until Dana types a real date. Items only a late PO would cover get one
-  instruction (Dana's reply).
-- **QA hold is shown, never counted** (Walt: "If I can't sell it, it isn't inventory"; Dana confirmed).
-- **Age comes from the expiry date only.** Received dates aren't age: the Chilean salmon was packed a year before it
-  arrived (T30).
-- **Open customer orders count once,** taken out on their ship date and not added to the selling rate (Ishan, A23).
-- **The app opens on the day after the latest count; See today shows Boston's date, with stock since the count
-  estimated and shown next to it (A52–A53).** POs due since the upload, and passed dates, aren't counted (A54, A25).
-  **Sales history accumulates by order + line (A50).** **Raw rows are kept for the newest 8 loads (A51).**
-- **Harbor:** $30 per pallet per month (Dana). Each lot sits on its own pallets and a part pallet is charged whole
-  (A47).
-- **When in doubt, the app picks whatever makes a stockout less likely,** and says so.
+
+| Assumption | Where it came from |
+|---|---|
+| **Lead times** are the upper end of Dana's ranges: Vietnam 12 weeks (BlueTide says 8), Chile 6, Canada 2, Alaska 4, Maine 3 | The call. Dana confirmed Vietnam, Alaska and Maine by email. Chile's 6 weeks is from the call; BlueTide has it blank, and I didn't re-ask. |
+| **Cushion:** 2 weeks on imports from Vietnam and Chile, 1 week for Canada, Alaska and Maine | The call ("about two weeks of extra stock" on imports). Dana confirmed the 1 week by email. |
+| **A late PO is not counted as coming** until Dana types a real date. Items only a late PO would cover get one instruction. | Dana's email reply |
+| **QA hold and damaged stock is shown, never counted** | Walt: "If I can't sell it, it isn't inventory." Dana confirmed. |
+| **Stopped selling** means no sales in 60 days, a legacy ZZ code, or a discontinued status | The call. Dana confirmed the three items I asked about. |
+| **Real demand** leaves out transfers, $0 samples, credits, cancellations and the cruise line one-off | Marco and Dana on the call |
+| **Selling rate** = the last 8 weeks of real demand, times the category's month-by-month season pattern | The call (Lent, holidays). The 8 weeks is my choice. |
+| **Last December's SHR-1620 stockout** is kept out of the selling rate; there were no other stockouts | Dana's email reply |
+| **Open customer orders count once,** taken out on their ship date and not added to the selling rate | My decision (A23) |
+| **Age comes from the expiry date only.** Received dates aren't age: the Chilean salmon was packed a year before it arrived (T30). | The call ("The expiration date is on every lot") |
+| **Long stock at Harbor** means more than 12 weeks of supply there; **overstock** means more than 26 weeks | My thresholds, in `business_rules.py` |
+| **Harbor costs $30 per pallet per month.** Each lot sits on its own pallets, and a part pallet is charged whole. | Dana's email reply for the rate; the pallet rule is mine (A47) |
+| **The app opens on the day after the latest count.** See today shows Boston's date, with stock since the count estimated and shown next to it. | The assignment (treat Nov 16 as today); ADR-037, A52–A53 |
+| **POs due since the upload, and dates that have passed, aren't counted** | My decision (A54, A25) |
+| **Sales history accumulates** by order + line; **raw rows are kept** for the newest 8 loads | My decisions (A50, A51) |
+| **When in doubt, the app picks whatever makes a stockout less likely,** and says so | My rule |
 
 **Versus my rough model from planning:** this is a model Claude and I built in the planning chat (the "answer key" in
 `BUILD_PROMPT.md` §7), not something Nammu provided. `scripts/compare_answer_key.py` (backend virtualenv) prints the
 two side by side, and the logic was never tuned to it.
 - The stuck list and the "not counted" totals match, and SHR-1620 runs out Dec 14 in both.
 - Other run-out dates move because of two decisions: open orders counted once, and late POs not counted. Counting
-  open orders the spec's way puts every run-out date within 0–4 days, though two items then tip from "this week" to
+  open orders the model's way puts every run-out date within 0–4 days, though two items then tip from "this week" to
   "too late" by a day.
 - **LOB-MEAT:** the model says "this week"; the app says **Overdue**, because its order-by date (Nov 13) had passed by
   Nov 16 (ADR-034).
@@ -233,29 +250,34 @@ rows left out, 145 corrected, 60 flagged for her.
 ---
 
 ## Out of scope, with reasons
-- **Recording transactions in the app** (POs, receipts, shipments, moves, new items or suppliers). Cut, see above.
-- **A direct BlueTide connection:** BlueTide is ancient with no known API. Weekly uploads of its exports are the
-  interface, and the loader's rules are pure functions a nightly feed could reuse.
-- **Fresh and day-boat ordering:** daily and separate, and Dana says she doesn't need help ("Fresh is out for now").
-- **Marco's features** (availability and price for a customer, route planning, emails): "Dana first". Prices are
-  loaded, so phase 2 starts from clean data.
-- **Statistical or machine-learning forecasting:** only one year of history, and a skeptical Dana needs to see why.
-  Worth revisiting with 2+ years. There is no AI in the numbers.
-- **User accounts and roles:** one user, fictional data. The name prompt goes on every change for now.
-- **A native mobile app:** the website works at phone width.
-- **Pricing, margin and customer analytics:** not asked for.
-- **A chat assistant** (Ishan's idea for later): it could explain the same numbers-only rows, never compute them.
-- **Multi-tenant support for other Nammu clients:** the code keeps config separate, so it's possible later.
+
+| Left out | Why |
+|---|---|
+| Recording transactions in the app (POs, receipts, shipments, moves, new items or suppliers) | BlueTide already records them, so doing it here means entering everything twice. Cut; see above. |
+| A direct BlueTide connection | BlueTide is ancient with no known API. Weekly uploads of its exports are the interface, and the loader's rules are pure functions a nightly feed could reuse. |
+| Fresh and day-boat ordering | Dana: "It's daily and I don't need help with it." |
+| Marco's features (availability and price for a customer, route planning, emails) | Walt: "Dana first." Prices are loaded, so phase 2 starts from clean data. |
+| Statistical or machine-learning forecasting | Only one year of history, and a skeptical Dana needs to see why. Worth revisiting with 2+ years. There is no AI in the numbers. |
+| User accounts and roles | One user, fictional data. The name prompt goes on every change for now. |
+| A native mobile app | The website works at phone width. |
+| Pricing, margin and customer analytics | Not asked for. |
+| A chat assistant (my idea for later) | It could explain the same numbers-only rows, never compute them. |
+| Multi-tenant support for other Nammu clients | The code keeps config separate, so it's possible later. |
 
 ---
 
 ## What I'd do next
-From [`docs/PRIORITIES.md`](docs/PRIORITIES.md) (P1, in order):
-1. A **"what if the QA hold clears"** switch: on-hold stock is shown separately today; this would show the plan with it.
-2. **Stock projected to expire before it sells,** lot by lot (soonest to expire first).
-3. **A stockout detector:** suggest zero-sales runs for Dana to confirm, so stockouts don't drag the rate down.
-4. **Order rounding** to supplier minimums or container sizes, once we have them.
-5. Easter-aligned Lent in the season pattern, editable thresholds on screen, and a simple passcode.
+In order (the P1 list in [`docs/PRIORITIES.md`](docs/PRIORITIES.md)):
+
+| Next | Why |
+|---|---|
+| 1. **A simple passcode** | Anyone with the link can upload files or undo a load today. |
+| 2. **A "what if the QA hold clears" switch** | On-hold stock is shown separately today; this would show the plan with it. |
+| 3. **Stock projected to expire before it sells,** lot by lot | Soonest to expire first, so Dana can discount it before it's inside the six-month line. |
+| 4. **A stockout detector** | Suggest zero-sales runs for Dana to confirm, so stockouts don't drag the selling rate down. |
+| 5. **Order rounding** to supplier minimums or container sizes | Once we have them from Dana. |
+| 6. **Easter-aligned Lent** and **thresholds Dana can edit on screen** | Lent moves every year; the thresholds are in code today. |
+| 7. **A quiet age hint in the default header** | ADR-037's tradeoff: after a missed upload, only See today shows how old the count is. |
 
 **Scaling it:**
 - a nightly BlueTide feed in place of the upload, reusing the loader's rules;
@@ -268,9 +290,11 @@ From [`docs/PRIORITIES.md`](docs/PRIORITIES.md) (P1, in order):
 
 ## How I used AI
 **Tools:**
-- **Claude in claude.ai** for the up-front work: the data audit (31 traps, 17 "golden" facts), the strategy, the
-  answer key, and the email to Dana with a default for every question. These are entries #0.1–#0.3 in the log.
-- **Claude in claude.ai again for my scope review** after Phase 6 (#34).
+- **Claude in claude.ai** for the up-front work: the data audit (the data traps and 17 "golden" facts), the strategy,
+  my rough model of the expected answer, and the email to Dana with a default for every question. These are entries
+  #0.1–#0.3 in the log.
+- **Claude in claude.ai again, twice as a reviewer:** my scope review after Phase 6 (#34), and a review of the
+  finished app against the brief before submitting.
 - **Claude Code** for the build.
 - I wrote and decided the spec ([`BUILD_PROMPT.md`](BUILD_PROMPT.md)). Claude Code implemented it, explained it and
   flagged problems. Every business rule I decided is recorded with my name in DECISIONS or ASSUMPTIONS.
@@ -283,42 +307,29 @@ From [`docs/PRIORITIES.md`](docs/PRIORITIES.md) (P1, in order):
 - A smoke test on the live site after every deploy.
 - [`CLAUDE.md`](CLAUDE.md) carries the six boundaries and the rules Claude follows each session:
   - BlueTide owns every fact;
-  - the app opens on the latest count's day, and "today" is Boston's date;
+  - the app opens on the day after the latest count; See today uses Boston's date;
   - never touch the raw files;
   - business numbers live in one file;
   - pick the conservative option and record it;
-  - never tune to the answer key.
+  - never tune to the rough model.
 - **Every prompt is logged** in [`docs/PROMPT_LOG.md`](docs/PROMPT_LOG.md): what changed, the impact, who decided, and
   the AI's mistakes.
 
 **Where the AI (or I) was wrong, and how it was caught:**
-- **The biggest one: the scope.** When I asked for an ERP-style system Dana could log her work in, Claude built a second
-  system of record: POs, receipts, shipments, moves, her own items and templates, with ten matching rules to keep two
-  records honest. I caught it in my scope review: it doubled the rules and Dana's data entry. The fix was to cut it
-  and make the app the weekly planning layer over BlueTide (ADR-032).
-- **The answer key itself was wrong at first.** In the planning chat, Claude's first run took every open customer
-  order out of stock on day one, which made the snow crab look too late. It was corrected before the build started,
-  and became rule T22: take an order out on its ship date.
-- **A config file would have broken the deploy.** Claude had added a `pyproject.toml` for tool settings. Reading
-  Vercel's build code showed that any `pyproject.toml` replaces `requirements.txt`. It was caught before deploying,
-  and a test now guards it.
-- **The loader wiped data it shouldn't have.** The first writer dropped every field named `source`, including the
-  seeds' provenance text. The database's NOT NULL check caught it on the first real load, and the transaction rolled
-  back, leaving nothing behind.
-- **The chart carried lost sales forward.** After a stockout it showed SHR-1620 at about 218 cases when its 600-case PO
-  lands, instead of about 594. It was found while planning the cut (reading `projection.py`), fixed, and pinned by the
-  reconciliation test.
-- **The chart showed "−1,200 cases".** The engine uses negatives to measure a shortage, but a shelf can't hold
-  negative stock. It was caught in the screenshots, and the chart now stops at zero with an out-of-stock band.
-- **Two lines that contradicted each other.** Late-PO items said "order at least N" and also "you wouldn't need to
-  order". I noticed it, and they now get one instruction.
-- **A design that would have double-counted.** The first plan for matching records with BlueTide's used a date
-  cut-off. A design review against the code showed that BlueTide's receipts have no date. It was matched by document
-  and quantity instead, and later cut entirely.
-- **Edits that silently didn't apply.** A find-and-replace missed because the formatter had reshaped the code, so a
-  screen stopped refreshing. The browser click-through caught it, and every replacement now checks it matched.
-- **Hover definitions that wouldn't go away.** A shared CSS group class made every definition appear when a card
-  opened. I caught it in a screenshot, and every dropdown now has its own named group.
+
+| What went wrong | How it was caught, and the fix |
+|---|---|
+| **The scope.** When I asked for an ERP-style system Dana could log her work in, Claude built a second system of record: POs, receipts, shipments, moves, her own items and templates, with ten matching rules to keep two records honest. | My scope review: it doubled the rules and Dana's data entry. I cut it and made the app the weekly planning layer over BlueTide (ADR-032). |
+| **The day the app opened on.** I asked for the real calendar date (ADR-034), though the assignment says to treat Nov 16 as today. | The review against the brief before submitting. The app now opens on the day after the latest count, with See today for the real date (ADR-037). |
+| **My rough model was wrong at first.** In the planning chat, Claude's first run took every open customer order out of stock on day one, which made the snow crab look too late. | Caught before the build started. It became rule T22: take an order out on its ship date. |
+| **A config file would have broken the deploy.** Claude had added a `pyproject.toml` for tool settings, and on Vercel any `pyproject.toml` replaces `requirements.txt`. | Reading Vercel's build code before deploying. A test now guards it. |
+| **The loader wiped data it shouldn't have.** The first writer dropped every field named `source`, including the seeds' provenance text. | The database's NOT NULL check on the first real load. The transaction rolled back, leaving nothing behind. |
+| **The chart carried lost sales forward.** After a stockout it showed SHR-1620 at about 218 cases when its 600-case PO lands, instead of about 594. | Reading `projection.py` while planning the cut. Fixed, and pinned by the reconciliation test. |
+| **The chart showed "−1,200 cases".** The engine uses negatives to measure a shortage, but a shelf can't hold negative stock. | The screenshots. The chart now stops at zero with an out-of-stock band. |
+| **Two lines that contradicted each other.** Late-PO items said "order at least N" and also "you wouldn't need to order". | I noticed it. They now get one instruction. |
+| **A design that would have double-counted.** The first plan for matching records with BlueTide's used a date cut-off, but BlueTide's receipts have no date. | A design review against the code. It was matched by document and quantity instead, and later cut entirely. |
+| **Edits that silently didn't apply.** A find-and-replace missed because the formatter had reshaped the code, so a screen stopped refreshing. | The browser click-through. Every replacement now checks it matched. |
+| **Hover definitions that wouldn't go away.** A shared CSS group class made every definition appear when a card opened. | A screenshot. Every dropdown now has its own named group. |
 
 ---
 
@@ -345,7 +356,7 @@ cd backend && pytest && ruff check . && ruff format --check .   # never touches 
 cd frontend && npm run build && npm run lint && npm run format:check
 shasum -a 256 -c data/raw_checksums.sha256    # from the repo root: raw files byte-identical to the client's
 python3 scripts/profile_data.py               # independent re-check of the audit's facts
-python3 scripts/compare_answer_key.py         # the engine next to the spec's answer key (backend venv)
+python3 scripts/compare_answer_key.py         # the engine next to my rough model (backend venv)
 ```
 
 **Deploy:**
