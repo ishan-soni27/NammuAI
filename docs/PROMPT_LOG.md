@@ -1950,3 +1950,17 @@ recoverable from git and couldn't build.
 **AI mistakes caught or corrected:** none.
 **Follow-ups:** Ishan: close or reload any editor tab that still shows the old ItemPage.tsx, so it can't save over the
 file again.
+
+## #49 | 2026-11-29 07:10 UTC (logged) | "If I am viewing on Nov 16, why does the suppliers page say: Last changed by Ishan (Dana's email, 2026-11-26) on Nov 26, 2026, 12:15 AM ..."
+**Prompt:** Viewing Nov 16, why does Suppliers show a change made on Nov 26?
+**Answer (checked on live; nothing changed):**
+- Supplier lead times and cushions are Dana's knowledge, and every view uses it **as it is now** (Ishan's choice (a),
+  ADR-035). So Nov 16's numbers use these settings, including ASP's 28 days to arrive plus 7 of cushion.
+- "Last changed … Nov 26, 12:15 AM" is the **real** time of the change (audit time, shown in the browser's time zone:
+  2026-11-26T05:15Z), never a business date (invariant 1). It's when Ishan entered the lead times Dana confirmed by
+  email (A01). All five suppliers were saved between 05:14:58 and 05:15:04 UTC.
+- The page doesn't say any of this, so on an earlier day it reads like a change from the future.
+**Decisions made (and by whom):** none. Offered: a one-line note on Suppliers (and the item settings and Harbor
+pages) while viewing an earlier day.
+**AI mistakes caught or corrected:** none.
+**Follow-ups:** Ishan: add the note or not.
