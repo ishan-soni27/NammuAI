@@ -1180,7 +1180,8 @@ strict warning" with 3–4 boxes, starting in read mode); details by Claude.
   - The copy is exact: values, line numbers, origins and row hashes come back unchanged, and a test pins it.
   - It's encoded in BlueTide's header order, so row hashes are recomputed rather than stored. Rows read back from
     raw_rows come in Postgres' key order instead. The first copies on live (loads 2–8, made before this fix on
-    2026-11-29) store every hash and are about 1.06 MB each; they decode the same.
+    2026-11-29) stored every hash (about 1.06 MB each). `scripts/reencode_load_copies.py` rewrote them the same
+    day, only where the new copy decodes to exactly the same rows: 7.43 MB down to 3.20 MB for all nine loads.
   - It's kept for `history_keep_days` (365), plus the copy in effect at the start of the window.
   - Loads made before this get a copy from their raw rows at the next load.
 - **A past day is rebuilt from the load that was current on it:** the newest count before that day. That load's

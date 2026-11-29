@@ -1876,3 +1876,39 @@ should have flagged.
 CSV. On live, copies are rebuilt from Postgres raw rows, so they were 1.06 MB. I measured on the real database and
 fixed it.
 **Follow-ups:** optional: undo #6, #5 and #4 the same way to leave one Nov 15 load (no number changes).
+
+## #46 | 2026-11-29 01:03 UTC (logged) | "undo #6, #5 and #4 too so only one load remains and apply the fixes if u have not already"
+**Prompt:** Undo #6, #5 and #4 on live so only one load remains, and apply the fixes.
+**What changed:**
+- **Undone on live** (actor "Claude (for Ishan)"), one at a time, each checked as the latest first:
+  - #6, putting back #5 as #9;
+  - #5, putting back #4 as #10;
+  - #4, putting back #2 as #11.
+  - The one load that counts is now #2. Load #11 is its files, put back, and is current. The Data page says
+    "There's only one load".
+  - Today (2 / 4 / 8 / 3 / 6 / 7) and Nov 16 (0 / 3 / 1 / 5 / 5 / 16) are identical throughout.
+- **A bug the undo of #5 hit** (nothing changed: it was refused before writing):
+  - "The reference seeds for that load aren't stored". Laptop loads #2, #4 and #5 predate keeping the seeds with each
+    load, and undo only looked at the two loads involved. The preview had said "possible", so the two disagreed.
+  - Fix (commit ce3c11c): use the base load's seeds, else the newest stored copy (what the app uses now, as past days
+    already do), and the preview checks the same thing.
+  - New test: neither load involved has seeds. It fails without the fix and passes with it.
+- **The size fix, applied to the old copies:**
+  - fe99893 (in #45) only changed new copies, and #9–#11 were made after it;
+  - new `scripts/reencode_load_copies.py` (dry run by default) re-encodes each stored copy, and writes it only if the
+    new one decodes to exactly the same rows;
+  - dry run: 42 copies, none flagged. Applied: **7.43 MB → 3.20 MB**, and all nine loads are 0.36 MB each. A second
+    run finds nothing to do.
+- ADR-035 and CLAUDE.md (scripts) are updated.
+**Impact:**
+- 341 tests pass and ruff is clean.
+- Live is on ce3c11c; Nov 16 is unchanged.
+- The copies of the undone loads (#4–#10, about 2.5 MB) stay as a log, cleared after a year.
+**Decisions made (and by whom):**
+- Ishan: undo #6, #5 and #4; apply the fixes.
+- Claude: the seed fallback; re-encode only where the decode is identical.
+**AI mistakes caught or corrected:**
+- The undo checked only the two loads' seeds, and the preview didn't check them at all. Live caught it with no harm.
+- My first test for it would have passed without the fix (the newer load still had seeds). I tightened it and checked
+  it fails on the old code.
+**Follow-ups:** none.

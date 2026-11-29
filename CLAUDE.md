@@ -109,7 +109,8 @@ frontend/src/                api/ (client, types mirroring schemas.py, queries.t
                              SetPoDate, MarkHandledDialog, ImportPanel, Term = hover glossary, ...),
                              lib/ (dates, format, names, actor, reportError), styles/ (§9.1 tokens)
 scripts/                     profile_data.py (independent fact check), compare_answer_key.py (engine vs §7),
-                             set_database_password.py, check_cron.py (Vercel's daily cron, logged as actor "Vercel cron")
+                             set_database_password.py, check_cron.py (Vercel's daily cron, logged as actor "Vercel cron"),
+                             reencode_load_copies.py (rewrite load_inputs with the current encoder; dry run by default)
 ```
 
 ## Commands
