@@ -1674,7 +1674,11 @@ change the predictions?
   - All the demo numbers were re-read from live in the Nov 16 view.
 **Impact:**
 - 329 tests pass, ruff is clean, and the website builds, lints and is formatted.
-- Live after deploy: see below.
+- **Live (93c80c8):**
+  - a handled note written while viewing Nov 16 (400 for Nov 20) is "Handled" on Nov 16 ("Too late" drops to 2);
+  - on today's date it's back in Too late, with `date_passed` true and not counted;
+  - then cleared (note 13, actor "Claude (live smoke test)").
+  - The browser check timed out on the first try (see #41).
 - Nov 16 view: no change (no handled notes exist).
 **Decisions made (and by whom):**
 - Ishan: stop counting passed handled notes.
@@ -1692,3 +1696,21 @@ change the predictions?
 files. See the report for details.
 **Follow-ups:** none required. Note that once newer files are uploaded, Nov 16 can no longer be viewed: the view starts
 the day after the latest count.
+
+## #41 | 2026-11-28 23:59 UTC | "try again"
+**Prompt:** Re-run the live browser check after it timed out.
+**What changed:** nothing in the app.
+- **The first run's failure:** a 120-second page-load timeout in my headless check. The site itself answered in 0.5
+  seconds (page) and 2.6 seconds (health) when re-checked.
+- **The re-run passed** (`calendar-check.mjs`, 1280 and 375 px, no problems).
+**Impact (live, today Sat Nov 28 in Boston, count of Sun Nov 15, 13 days old):**
+- 2 out of stock: SHR-2125, and LOB-T56, whose estimated run-out was today;
+- 4 too late, 8 overdue, 3 this week, 6 soon, 7 fine;
+- the Nov 16 view is unchanged (3 / 1 / 5 / 5 / 16).
+- It's what the real calendar is for: the numbers moved by a day with no upload.
+**Decisions made (and by whom):** none.
+**AI mistakes caught or corrected:**
+- I piped the failed run through `tail -2`, which hid the stack trace.
+- My retry used `timeout`, which macOS doesn't have.
+- The check was still pinned to Nov 27 while Boston had moved to Nov 28. Re-ran with Nov 28.
+**Follow-ups:** none.
