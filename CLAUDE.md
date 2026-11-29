@@ -193,7 +193,7 @@ python3 scripts/profile_data.py
 | "Merge sales history differently" | `loader/accumulate.merge_sales` / `sales_key` (+ `tests/unit/loader/test_accumulate.py`) |
 | "Filter by vendor or category" | Frontend only. The dashboard already returns vendor and category |
 | "Change the Harbor rate" or "how pallets are counted" | Rate: `harbor_pallet_cost_per_month` in `business_rules.py`. Pallets: `planning/storage.pallets_needed` (+ `palletsFor` preview in `HarborPage.tsx`) |
-| "Let Dana enter a PO / receive / ship in the app" | Not a small change: it breaks boundary 1 (ADR-032). The old code is on `archive/system-of-record`; see the README's "Roadmap off BlueTide" |
+| "Let Dana enter a PO / receive / ship in the app" | Not a small change: it breaks boundary 1 (ADR-032). The old code is on `archive/system-of-record`; the order to move off BlueTide is in ADR-032's "Revisit when" |
 
 Each row should be a small, tested change.
 
@@ -239,6 +239,6 @@ Each row should be a small, tested change.
   record") is **superseded**, and ADR-027/028 with it. The Phase 6 record-keeping (POs, receipts, shipments, picks,
   moves, her own items, suppliers, stock counts, templates) was cut by migration 0006 and archived on the tag
   `archive/system-of-record`. Weekly BlueTide uploads (ADR-029, narrowed), CSV downloads and the Harbor calculator stay.
-  Moving off BlueTide is a README roadmap item: one job at a time, each record owned by one system.
+  Moving off BlueTide (ADR-032, "Revisit when"): one job at a time, each record owned by one system.
 - **One Vercel project hosts both the website and the API** (Vercel Services), not Render + Vercel (2026-11-25,
   ADR-002). BUILD_PROMPT §8.1/§15 still say Render; this overrides it.

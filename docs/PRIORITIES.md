@@ -48,8 +48,8 @@ The working copy of BUILD_PROMPT §11 (P0 / P1 / P2), kept up to date as Ishan a
   and the loader's rules are pure functions a feed could reuse.
 - **Recording transactions in the app** (POs, receipts, shipments, picks, moves, her own items, suppliers and stock
   counts). Built in Phase 6, **cut by ADR-032** (Ishan's scope review): it made the app a second system of record
-  with double data entry. Archived on `archive/system-of-record`. Moving work off BlueTide is the README's
-  "Roadmap off BlueTide": one job at a time, each record owned by one system.
+  with double data entry. Archived on `archive/system-of-record`. Moving work off BlueTide is in ADR-032's
+  "Revisit when": one job at a time, each record owned by one system.
 - Replacing BlueTide outright. It also runs Marco's order entry, credits, receiving, transfers and invoicing: an ERP
   migration, not this app.
 - Transfer suggestions between buildings. No capacity or pallet data yet.

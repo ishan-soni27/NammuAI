@@ -16,15 +16,17 @@ times, a PO's real arrival date, "I've handled this one", and how many cases fit
 
 **Live:** https://nammu-ai.vercel.app (API docs at https://nammu-ai.vercel.app/api/v1/docs)
 
-> **"Today" is Boston's calendar date**, so the app is right on any day Dana opens it (ADR-034). The numbers start
-> from the latest BlueTide stock count (the current files are Sunday Nov 15's). Between that count and today, stock
-> is estimated and shown next to the count. Anything that has run out by the estimate, or whose order date has passed,
-> turns red. To see the assignment's day, pick **Mon Nov 16, 2026** in **View as of** in the header; the screenshots
-> and numbers below are from that view.
+> **The app opens on the day after BlueTide's latest count**: Mon Nov 16, 2026 with the current files (ADR-037). The
+> screenshots and numbers below are that view. **See today** in the header shows where things stand on the real
+> date: stock since the count is estimated and shown next to it, and anything that has run out by the estimate, or
+> whose order date has passed, turns red (ADR-034).
 
 ---
 
 ## What I built: the weekly loop
+**Beyond the brief.** The brief said a one-time load was fine. I built weekly uploads because Dana orders every Monday,
+and a one-time load is out of date by the next one.
+
 1. **Upload (Data page).** Dana drops in BlueTide's seven exports; any she leaves out reuse last week's copy. A check
    runs first and changes nothing. It shows:
    - the count's date, and the day the numbers will start from;
@@ -53,47 +55,15 @@ times, a PO's real arrival date, "I've handled this one", and how many cases fit
 4. **Order.** She orders the way she does today, by phone and in BlueTide. Next Monday's upload brings the PO in, and
    her handled note offers to clear itself.
 
-**Between uploads** the app keeps counting the days:
-- the header says how old the count is ("BlueTide count of Sun Nov 15 (12 days ago)");
-- a yellow banner asks for this week's files once the count is more than a week old, and turns red after two weeks;
-- each card shows the count next to the estimate for today;
-- an item that has run out by the estimate reads **Out of stock since about …**, and a missed order date reads
-  **Overdue by N days**;
-- a PO due since the last upload, or a date Dana set that has passed, isn't counted until an upload shows it.
-
-**Looking back, and taking an upload back** (ADR-035):
-- **View as of** goes back a year, even after newer uploads. Each load keeps a compressed copy of its files (about
-  0.36 MB), and a past day is rebuilt from the load that was current then.
-- A past day opens **read only**. Its yellow strip has an **Edit** button behind a warning with four boxes to tick.
-- Loaded the wrong files? **Undo load #N** on the Data page puts back the previous load's files, sales history
-  included. What Dana told the app isn't touched.
-- **Uploads:**
-  - a random CSV, a spreadsheet or a PDF is refused before anything is stored;
-  - a CSV saved by Excel is read, with a warning;
-  - each file can be up to 4.4 MB (the browser checks first);
-  - "Start over" deletes the file.
-
-**Cleaning that holds up for future files** (ADR-036):
-- **Repeated rows, in any file:** an exact copy is left out with a note. The same lot, sales line, PO line, customer or
-  supplier with different values keeps the conservative row and is flagged for Dana.
-- **A second check runs after cleaning, with its own simpler logic:**
-  1. nothing twice;
-  2. every reference exists;
-  3. one stock night;
-  4. sensible values;
-  5. every raw row used or noted;
-  6. a stock recount from the raw file.
-
-  A failure blocks the load (odd values only warn). The Data page shows "Second check on the data in use: all 6
-  passed".
+**Between uploads, looking back, and future files:** the See today view, past days and undo, and cleaning that holds
+up are in [`docs/WEEKLY_LOOP.md`](docs/WEEKLY_LOOP.md).
 
 | SHR-1620: why it's too late, as numbers | On the way: BlueTide's open POs, late ones first |
 |---|---|
 | ![Item page for SHR-1620: the numbers-only why, the 26-week chart, every lot](docs/images/item-shr-1620.png) | ![On the way: open PO lines with our date, BlueTide's date, and Set real date](docs/images/on-the-way.png) |
 
 ### Use it in one minute
-1. Open the link and type your name. It goes on every change you make (there are no logins in v1, ADR-011). In the
-   header, set **View as of** to **Nov 16, 2026** so the numbers below match (today's will differ).
+1. Open the link and type your name. It goes on every change you make (there are no logins in v1, ADR-011).
 2. Read the top line: *"3 items will run out before a new order can arrive. 1 order is overdue. 5 more need an order
    this week and 5 should be ordered soon."* The colours:
    - **red** = out of stock, too late, or overdue;
@@ -134,7 +104,7 @@ flowchart TD
   end
   subgraph LD["Loader"]
     RR["read every row as text"] --> MG["merge sales with the stored history<br/>(order + line; the new file wins)"]
-    MG --> RU["31 data rules, T01 to T31<br/>(each change logged)"] --> CL["clean tables"]
+    MG --> RU["32 data rules, T01 to T32<br/>(each change logged)"] --> CL["clean tables"]
   end
   subgraph DB["Supabase Postgres"]
     RAW[("raw rows, newest 8 loads<br/>+ every load's summary")]
@@ -148,7 +118,7 @@ flowchart TD
   RU --> LOG
   KN --> API
   API["FastAPI /api/v1"] -->|"each change + its audit row,<br/>one transaction"| APP
-  BTT --> PI["planning inputs<br/>numbers start the day after the count;<br/>today = Boston's date"]
+  BTT --> PI["planning inputs<br/>opens on the day after the count;<br/>See today = Boston's date"]
   APP --> PI
   PI --> EN["pure planning engine<br/>selling rate x season, supply, run-out,<br/>order-by, stuck list, Harbor cost,<br/>the numbers-only why"]
   EN --> API
@@ -171,11 +141,11 @@ flowchart TD
   - **Supply:** promised orders are taken out on their ship dates. POs count on a re-derived arrival date: never
     earlier than order date + the real lead time. Late POs count as nothing until Dana types a date. Neither do POs
     due since the last upload, nor dates (hers or a handled note's) that have passed.
-  - **Between the count and today** (ADR-034): the count − expected sales − scheduled orders, with sales lost while
-    out of stock written off. It's shown next to the count, never instead of it.
+  - **Between the count and a later day** (See today, ADR-034): the count − expected sales − scheduled orders, with
+    sales lost while out of stock written off. It's shown next to the count, never instead of it.
   - **The day it runs out,** compared with when an order placed today would land (lead time, plus a cushion).
-- **Statuses** (judged against today, Boston's date):
-  - **Out of stock:** it has run out by today (by the estimate since the count).
+- **Statuses** (judged against the day shown: the day after the count, or Boston's date under See today):
+  - **Out of stock:** it has run out by that day (by the estimate since the count).
   - **Too late:** it runs out before a new order can land.
   - **Overdue:** the order-by date has passed, but an order placed today still lands in time.
   - **Order this week:** the order-by date is within 7 days.
@@ -202,53 +172,16 @@ flowchart TD
 ---
 
 ## What I cut, and why
-In Phase 6 I made the app a **second system of record**. Dana could create POs, receive them into stock, log orders
-going out, pick lots, move stock between buildings, and load her own spreadsheets of items, suppliers and stock
-counts. It worked and was tested, but it was the wrong product:
-- **Every PO, receipt and shipment would have been recorded twice,** in the app and in BlueTide. That meant double data
-  entry for Dana's team, which nobody on the kickoff call asked for.
-- **Keeping two records honest took ten matching rules (R1–R10), 12 extra tables and 17 extra assumptions** (in
-  A27–A45). All of that existed only to avoid counting the same cases twice.
-- **Fully replacing BlueTide isn't the fix either.** BlueTide also runs Marco's order entry, accounting's credits,
-  warehouse receiving and transfers, and invoicing. Replacing part of it leaves Kestrel Bay on two systems; replacing
-  all of it is an ERP migration.
-
-So in my scope review I decided that **BlueTide stays the record, and the app replaces the Monday spreadsheet** (ADR-032).
-
-**Cut:**
-- the PO, receiving, shipment, stock-move, new-item and new-supplier screens and code;
-- Dana's own templates;
-- the 12 tables (migration 0006; on production they held only cancelled test records).
-
-The code is preserved on the git tag `archive/system-of-record`.
-
-**What came out of it:**
-- the weekly loop above;
-- "today" following the data (since replaced by Boston's calendar date, ADR-034);
-- sales history that accumulates;
-- storage that stays bounded;
-- a read-only On the way page.
-
----
-
-## Roadmap off BlueTide
-If Kestrel Bay ever wants to retire BlueTide, do it **one job at a time, with each kind of record owned by exactly
-one system at any moment** (never both):
-1. **Purchasing first.** Dana already plans here. POs move into the app as the record:
-   - created, sent and received here;
-   - BlueTide's PO export stops being read;
-   - BlueTide gets POs from the app (or a receiving clerk keys receipts here only).
-
-   Most of the archived Phase 6 code is a head start.
-2. **Then sales and receiving.** Marco's order entry, and the warehouse's receiving and transfers, move over the same
-   way, each with a cut-over date after which only one system records it.
-3. **BlueTide is retired last,** once credits and invoicing have a home (accounting's call, not Dana's).
+In Phase 6 I built a second system of record: POs, receipts, shipments and stock moves were recorded in the app as
+well as in BlueTide. I caught it in my scope review and cut it, so BlueTide stays the record and the app replaces the
+Monday spreadsheet (ADR-032). The code is on the git tag `archive/system-of-record`, and the longer story is in
+[How I used AI](#how-i-used-ai).
 
 ---
 
 ## Key assumptions
 Every default, where it came from, and whether Dana confirmed it: [`docs/ASSUMPTIONS.md`](docs/ASSUMPTIONS.md)
-(A01–A65; A27–A45 retired with the cut). The ones that move the numbers most:
+(A01–A68; A27–A45 retired with the cut). The ones that move the numbers most:
 - **Lead times are the upper end of Dana's ranges:** Vietnam 12 weeks (BlueTide says 8), Chile 6, Canada 2, Alaska 4,
   Maine 3, plus a cushion of 2 weeks for imports and 1 week otherwise. Dana confirmed these by email.
 - **A late PO is not counted as coming** until Dana types a real date. Items only a late PO would cover get one
@@ -257,29 +190,29 @@ Every default, where it came from, and whether Dana confirmed it: [`docs/ASSUMPT
 - **Age comes from the expiry date only.** Received dates aren't age: the Chilean salmon was packed a year before it
   arrived (T30).
 - **Open customer orders count once,** taken out on their ship date and not added to the selling rate (Ishan, A23).
-- **Today is Boston's calendar date; stock since the count is estimated and shown next to it (A52–A53).** POs due
-  since the upload, and passed dates, aren't counted (A54, A25). **Sales history accumulates by order + line (A50).**
-  **Raw rows are kept for the newest 8 loads (A51).**
+- **The app opens on the day after the latest count; See today shows Boston's date, with stock since the count
+  estimated and shown next to it (A52–A53).** POs due since the upload, and passed dates, aren't counted (A54, A25).
+  **Sales history accumulates by order + line (A50).** **Raw rows are kept for the newest 8 loads (A51).**
 - **Harbor:** $30 per pallet per month (Dana). Each lot sits on its own pallets and a part pallet is charged whole
   (A47).
 - **When in doubt, the app picks whatever makes a stockout less likely,** and says so.
 
-**Versus the answer key** in the build spec (`scripts/compare_answer_key.py`, run with the backend's virtualenv):
-- The stuck list and the "not counted" totals match the key's facts.
-- SHR-1620 runs out Dec 14 in both.
-- The other run-out dates move because of two decisions: counting open orders once, and not counting late POs.
-- With open orders counted the spec's way, every run-out date is within 0–4 days of the key, though two items then
-  tip from "this week" to "too late" by a day.
-- **LOB-MEAT:** the key says "this week"; the app says **Overdue**, because its order-by date (Nov 13) had already
-  passed on Nov 16 (ADR-034).
-- The order list also has CAL-RING (only a late PO covers it) and SHR-1215 (order-by Nov 20, just inside this week).
-
-The script prints the scenarios side by side. The logic was never tuned to the key.
+**Versus my rough model from planning:** this is a model Claude and I built in the planning chat (the "answer key" in
+`BUILD_PROMPT.md` §7), not something Nammu provided. `scripts/compare_answer_key.py` (backend virtualenv) prints the
+two side by side, and the logic was never tuned to it.
+- The stuck list and the "not counted" totals match, and SHR-1620 runs out Dec 14 in both.
+- Other run-out dates move because of two decisions: open orders counted once, and late POs not counted. Counting
+  open orders the spec's way puts every run-out date within 0–4 days, though two items then tip from "this week" to
+  "too late" by a day.
+- **LOB-MEAT:** the model says "this week"; the app says **Overdue**, because its order-by date (Nov 13) had passed by
+  Nov 16 (ADR-034).
+- The app's order list also has CAL-RING (only a late PO covers it) and SHR-1215 (order-by Nov 20, just inside this
+  week).
 
 ---
 
 ## Data problems found, and how they're handled
-BlueTide's exports have 31 known problems, each with a rule, a test named after it, and a section in
+BlueTide's exports have 32 known problems, each with a rule, a test named after it, and a section in
 [`docs/DATA_AUDIT.md`](docs/DATA_AUDIT.md). The files themselves are never changed. Instead, every correction is
 logged, and Dana can browse all of them on the **Data** page. The latest load produced **4,047 data notes**: 3,842
 rows left out, 145 corrected, 60 flagged for her.
@@ -301,7 +234,6 @@ rows left out, 145 corrected, 60 flagged for her.
 
 ## Out of scope, with reasons
 - **Recording transactions in the app** (POs, receipts, shipments, moves, new items or suppliers). Cut, see above.
-  It's the roadmap's first step if Kestrel Bay wants it.
 - **A direct BlueTide connection:** BlueTide is ancient with no known API. Weekly uploads of its exports are the
   interface, and the loader's rules are pure functions a nightly feed could reuse.
 - **Fresh and day-boat ordering:** daily and separate, and Dana says she doesn't need help ("Fresh is out for now").
@@ -351,7 +283,7 @@ From [`docs/PRIORITIES.md`](docs/PRIORITIES.md) (P1, in order):
 - A smoke test on the live site after every deploy.
 - [`CLAUDE.md`](CLAUDE.md) carries the six boundaries and the rules Claude follows each session:
   - BlueTide owns every fact;
-  - "today" is Boston's calendar date;
+  - the app opens on the latest count's day, and "today" is Boston's date;
   - never touch the raw files;
   - business numbers live in one file;
   - pick the conservative option and record it;
@@ -420,7 +352,8 @@ python3 scripts/compare_answer_key.py         # the engine next to the spec's an
 - **The project:** one Vercel project from the repo root. `vercel.json` declares the `web` (frontend/) and `api`
   (backend/) services. A push to `main` deploys.
 - **Environment variables:** only `DATABASE_URL` (the Supabase *transaction* pooler, port 6543) and
-  `APP_ENV=production`. Don't set `AS_OF_DATE`, because it would freeze "today".
+  `APP_ENV=production`. Don't set `AS_OF_DATE`: it pins both the default day and the calendar, and it's meant for
+  tests.
 - **Migrations** run from a laptop through the session pooler, never on deploy. An additive one runs before the push;
   one that drops something runs after.
 - **The daily cron** (`/api/v1/health`, 12:00 UTC) shows under Vercel → Project → Settings → Cron Jobs. Each call is
@@ -433,13 +366,14 @@ python3 scripts/compare_answer_key.py         # the engine next to the spec's an
 |---|---|
 | [`BUILD_PROMPT.md`](BUILD_PROMPT.md) | The original spec (later decisions override it where DECISIONS and CLAUDE.md say so) |
 | [`CLAUDE.md`](CLAUDE.md) | The short version: boundaries, invariants, code map, live-change playbook |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md) | ADR-001 to ADR-033 |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md) | ADR-001 to ADR-037 |
 | [`docs/ASSUMPTIONS.md`](docs/ASSUMPTIONS.md) | Every default and its status |
-| [`docs/DATA_AUDIT.md`](docs/DATA_AUDIT.md) | The 31 data traps and 17 golden facts |
+| [`docs/DATA_AUDIT.md`](docs/DATA_AUDIT.md) | The 32 data traps and 17 golden facts |
 | [`docs/DATA_LOAD_REPORT.md`](docs/DATA_LOAD_REPORT.md) | What the last laptop load did |
 | [`docs/PRIORITIES.md`](docs/PRIORITIES.md) | P0 (done, with the cut items marked), P1, P2 |
 | [`docs/PROMPT_LOG.md`](docs/PROMPT_LOG.md) | Every prompt, change and AI mistake |
 | [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | The 10-minute walkthrough for Dana |
+| [`docs/WEEKLY_LOOP.md`](docs/WEEKLY_LOOP.md) | Between uploads (See today), past days and undo, cleaning for future files |
 | [`docs/client/`](docs/client/) | The assignment, kickoff transcript, the email to Dana and her replies |
 | [`kestrel-bay/`](kestrel-bay/) | The client's original files, untouched (working copies in `data/raw/`) |
-| `archive/system-of-record` (git tag) | The cut Phase 6 record-keeping, for the roadmap |
+| `archive/system-of-record` (git tag) | The cut Phase 6 record-keeping (ADR-032) |
