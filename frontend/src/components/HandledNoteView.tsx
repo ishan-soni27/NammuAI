@@ -8,10 +8,12 @@
 import { useClearHandled } from "../api/queries";
 import type { HandledNote } from "../api/types";
 import { formatShortDate, formatTimestamp } from "../lib/dates";
+import { useEditLock } from "../lib/editLock";
 import { qty } from "../lib/format";
 
 export function HandledNoteView({ note, uom }: { note: HandledNote; uom: string }) {
   const clear = useClearHandled();
+  const { locked, hint } = useEditLock(); // a past day opens read only (ADR-035)
   const what = [
     note.qty !== null ? `ordered ${qty(note.qty, uom)}` : null,
     note.eta ? `arriving ${formatShortDate(note.eta)}` : null,
@@ -51,7 +53,8 @@ export function HandledNoteView({ note, uom }: { note: HandledNote; uom: string 
       )}
       <button
         type="button"
-        disabled={clear.isPending}
+        disabled={clear.isPending || locked}
+        title={hint}
         onClick={() => clear.mutate({ id: note.id, reason: null })}
         className="mt-2 rounded-md border border-rope bg-hull px-3 py-1 text-sm font-semibold disabled:opacity-60"
       >

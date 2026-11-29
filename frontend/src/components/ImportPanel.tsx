@@ -92,12 +92,21 @@ function Report({ report }: { report: ImportReport }) {
   );
 }
 
+/** 4400000 -> "4.4 MB". */
+function megabytes(bytes: number): string {
+  return `${(bytes / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 1 })} MB`;
+}
+
 export function ImportPanel({ imp, onDone }: { imp: Import; onDone: () => void }) {
   const put = usePutImportFile();
   const check = useCheckImport();
   const load = useLoadImport();
   const discard = useDiscardImport();
   const [current, setCurrent] = useState(imp);
+  const [tooBig, setTooBig] = useState<string | null>(null);
+  // Checked here first: a file over Vercel's 4.5 MB request cap never reaches the API, so the browser
+  // would only see a bare "(413)". The API checks the same limit (import_service.MAX_FILE_BYTES).
+  const maxBytes = current.max_file_bytes || 4_400_000;
   const files = new Map(current.files.map((f) => [f.slot, f]));
   const busy = put.isPending || check.isPending || load.isPending;
 
@@ -116,7 +125,8 @@ export function ImportPanel({ imp, onDone }: { imp: Import; onDone: () => void }
   return (
     <div className="space-y-4">
       <p className="text-sm text-fog">
-        Choose the files BlueTide exported. Any you leave out reuse the last load's copy.
+        Choose the files BlueTide exported (CSV, up to {megabytes(maxBytes)} each). Any you leave
+        out reuse the last load's copy.
       </p>
       <ul className="divide-y divide-rope rounded-md border border-rope">
         {current.slots.map((slot) => {
@@ -145,11 +155,21 @@ export function ImportPanel({ imp, onDone }: { imp: Import; onDone: () => void }
                     onChange={(e) => {
                       const chosen = e.target.files?.[0];
                       e.target.value = "";
-                      if (chosen)
-                        put.mutate(
-                          { id: current.id, slot: slot.slot, file: chosen },
-                          { onSuccess: setCurrent },
+                      if (!chosen) return;
+                      if (chosen.size > maxBytes) {
+                        setTooBig(
+                          `${chosen.name} is ${megabytes(chosen.size)}, over the ${megabytes(maxBytes)} limit for one file. ` +
+                            (slot.slot === "sales_lines"
+                              ? "Export fewer months of sales lines: the app keeps the older history."
+                              : "Check it's the right export, or ask Ishan to raise the limit."),
                         );
+                        return;
+                      }
+                      setTooBig(null);
+                      put.mutate(
+                        { id: current.id, slot: slot.slot, file: chosen },
+                        { onSuccess: setCurrent },
+                      );
                     }}
                   />
                 </label>
@@ -158,6 +178,12 @@ export function ImportPanel({ imp, onDone }: { imp: Import; onDone: () => void }
           );
         })}
       </ul>
+
+      {tooBig && (
+        <p role="alert" className="rounded-md bg-red-tint px-3 py-2 text-sm font-semibold text-red">
+          {tooBig}
+        </p>
+      )}
 
       {current.report && current.status === "checked" && <Report report={current.report} />}
 

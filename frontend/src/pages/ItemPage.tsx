@@ -21,6 +21,7 @@ import { QueryState } from "../components/QueryState";
 import { SetPoDate } from "../components/SetPoDate";
 import { StatusChip, TagChip } from "../components/StatusChip";
 import { Term } from "../components/Term";
+import { useEditLock } from "../lib/editLock";
 import { formatShortDate, formatTimestamp, parseBusinessDate } from "../lib/dates";
 import { duration, money, qty, unitWord, weeks } from "../lib/format";
 import { itemName } from "../lib/names";
@@ -113,6 +114,7 @@ function arrivalCell(line: Incoming) {
 
 function SettingsForm({ detail }: { detail: ItemDetail }) {
   const save = useUpdateItemSettings();
+  const { locked, hint } = useEditLock(); // a past day opens read only (ADR-035)
   const s = detail.settings;
   const [lifecycle, setLifecycle] = useState(s?.lifecycle_override ?? "");
   const [cushion, setCushion] = useState(s?.safety_days_override?.toString() ?? "");
@@ -176,7 +178,8 @@ function SettingsForm({ detail }: { detail: ItemDetail }) {
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          disabled={save.isPending}
+          disabled={save.isPending || locked}
+          title={hint}
           className="rounded-md bg-ink px-4 py-2 font-semibold text-hull disabled:opacity-60"
         >
           {save.isPending ? "Saving…" : "Save item settings"}
@@ -193,6 +196,7 @@ function SettingsForm({ detail }: { detail: ItemDetail }) {
 
 function Item({ detail }: { detail: ItemDetail }) {
   const [handling, setHandling] = useState(false);
+  const { locked, hint } = useEditLock(); // a past day opens read only (ADR-035)
   const { card, vendor } = detail;
   const uom = card.sell_uom;
   const asOf = detail.as_of;
@@ -232,8 +236,10 @@ function Item({ detail }: { detail: ItemDetail }) {
           />
           <button
             type="button"
+            disabled={locked}
+            title={hint}
             onClick={() => setHandling(true)}
-            className="rounded-md border border-ink px-3 py-1.5 font-semibold hover:bg-ice"
+            className="rounded-md border border-ink px-3 py-1.5 font-semibold hover:bg-ice disabled:cursor-not-allowed disabled:opacity-50"
           >
             Mark as handled
           </button>

@@ -6,6 +6,7 @@
  */
 import { useState, type FormEvent } from "react";
 import { useSetPoDate } from "../api/queries";
+import { useEditLock } from "../lib/editLock";
 
 interface Props {
   poNo: string;
@@ -18,6 +19,7 @@ interface Props {
 
 export function SetPoDate({ poNo, lineNo, asOf, current = null, label = "Set real date" }: Props) {
   const save = useSetPoDate();
+  const { locked, hint } = useEditLock(); // a past day opens read only (ADR-035)
   const [open, setOpen] = useState(false);
   const [eta, setEta] = useState(current ?? "");
 
@@ -32,15 +34,18 @@ export function SetPoDate({ poNo, lineNo, asOf, current = null, label = "Set rea
       <span className="inline-flex flex-wrap gap-2">
         <button
           type="button"
+          disabled={locked}
+          title={hint}
           onClick={() => setOpen(true)}
-          className="rounded-md border border-rope bg-hull px-3 py-1 text-sm font-semibold hover:bg-ice"
+          className="rounded-md border border-rope bg-hull px-3 py-1 text-sm font-semibold hover:bg-ice disabled:cursor-not-allowed disabled:opacity-50"
         >
           {label}
         </button>
         {current && (
           <button
             type="button"
-            disabled={save.isPending}
+            disabled={save.isPending || locked}
+            title={hint}
             onClick={() => save.mutate({ poNo, lineNo, eta: null, note: null })}
             className="rounded-md px-2 py-1 text-sm text-fog underline underline-offset-2 hover:text-ink"
           >

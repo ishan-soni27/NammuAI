@@ -2,8 +2,9 @@
  * Data (ADR-029, ADR-032): Dana's weekly upload of BlueTide's exports, past uploads, and what the
  * loader cleaned up. BlueTide owns every fact; this is the only way stock, sales and POs get in.
  * "Load new BlueTide files": any file left out reuses the last load's copy. Each upload is checked
- * first (a dry run that changes nothing), then loaded with one click.
- * Fed by: GET /imports, /data-issues. Writes: /imports.
+ * first (a dry run that changes nothing), then loaded with one click. The last load can be undone
+ * (ADR-035). Uploads and undo always act on the latest data, so they're off while viewing a past day.
+ * Fed by: GET /imports, /data-issues, /loads/undo. Writes: /imports, /loads/undo.
  */
 import { useState } from "react";
 import { useImports, useStartImport } from "../api/queries";
@@ -11,7 +12,9 @@ import type { Import } from "../api/types";
 import { Disclosure } from "../components/Disclosure";
 import { ImportPanel } from "../components/ImportPanel";
 import { QueryState } from "../components/QueryState";
+import { UndoLoad } from "../components/UndoLoad";
 import { formatTimestamp } from "../lib/dates";
+import { useEditLock } from "../lib/editLock";
 import { secondaryButton } from "../lib/ui";
 import { DataNotesPage } from "./DataNotesPage";
 import { DownloadLink } from "../components/DownloadLink";
@@ -22,12 +25,14 @@ const STATUS: Record<Import["status"], string> = {
   loaded: "Loaded",
   failed: "Failed (nothing changed)",
   discarded: "Discarded",
+  undone: "Loaded, then undone",
 };
 
 export function DataPage() {
   const start = useStartImport();
   const history = useImports();
   const [active, setActive] = useState<Import | null>(null);
+  const { isPast } = useEditLock();
 
   return (
     <div className="space-y-6">
@@ -53,7 +58,12 @@ export function DataPage() {
         <h2 id="import-heading" className="text-lg font-bold">
           Bring in new data
         </h2>
-        {active ? (
+        {isPast ? (
+          <p className="text-fog">
+            You're viewing a past day. Uploads and undo always change the latest data: go back to
+            today to use them.
+          </p>
+        ) : active ? (
           <ImportPanel key={active.id} imp={active} onDone={() => setActive(null)} />
         ) : (
           <div className="flex flex-wrap gap-3">
@@ -65,6 +75,11 @@ export function DataPage() {
             >
               Load new BlueTide files
             </button>
+          </div>
+        )}
+        {!active && (
+          <div className="border-t border-rope pt-3">
+            <UndoLoad disabled={isPast} />
           </div>
         )}
       </section>

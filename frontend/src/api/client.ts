@@ -12,7 +12,7 @@
  * apiGet<ResponseType>("/path") or apiSend<ResponseType>("PATCH", "/path", body).
  */
 import { getActor } from "../lib/actor";
-import { getViewDate } from "../lib/viewDate";
+import { getPastEditOn, getViewDate } from "../lib/viewDate";
 import type { ApiErrorBody } from "./types";
 
 // The API lives on the same site under /api (one Vercel project, two services; see the
@@ -69,6 +69,8 @@ async function request<T>(
   };
   const viewDate = getViewDate();
   if (viewDate) headers["X-As-Of"] = viewDate;
+  // A change while viewing a past day, with editing turned on after the warning (ADR-035).
+  if (method !== "GET" && getPastEditOn()) headers["X-Past-Edit"] = "confirmed";
   if (raw !== undefined) headers["Content-Type"] = "text/csv";
   else if (body !== undefined) headers["Content-Type"] = "application/json";
   let response: Response;

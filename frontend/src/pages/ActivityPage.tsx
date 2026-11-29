@@ -148,10 +148,14 @@ export function ActivityPage() {
                         <td className={td}>{formatTimestamp(r.started_at)}</td>
                         <td className={td}>
                           {r.status === "succeeded"
-                            ? "Loaded"
+                            ? r.restored_from_run_id
+                              ? `Undo: load #${r.restored_from_run_id}'s files put back`
+                              : "Loaded"
                             : r.status === "failed"
                               ? "Failed (nothing changed)"
-                              : r.status}
+                              : r.status === "undone"
+                                ? `Undone${r.undone_by ? ` by ${r.undone_by}` : ""}${r.undone_at ? ` on ${formatTimestamp(r.undone_at)}` : ""}`
+                                : r.status}
                         </td>
                         <td className={td}>
                           {r.finished_at

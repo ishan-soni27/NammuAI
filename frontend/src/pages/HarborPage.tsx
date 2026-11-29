@@ -22,6 +22,7 @@ import { Disclosure } from "../components/Disclosure";
 import { DownloadLink } from "../components/DownloadLink";
 import { QueryState } from "../components/QueryState";
 import { TagChip } from "../components/StatusChip";
+import { useEditLock } from "../lib/editLock";
 import { formatDateWithYear, formatTimestamp } from "../lib/dates";
 import { money, qty } from "../lib/format";
 import { itemName } from "../lib/names";
@@ -82,6 +83,7 @@ function ItemRow({ item, harbor }: { item: HarborItem; harbor: Harbor }) {
   const [text, setText] = useState(item.cases_per_pallet?.toString() ?? "");
   const add = useAddHarborRows();
   const save = useSaveCasesPerPallet();
+  const { locked, hint } = useEditLock(); // a past day opens read only (ADR-035)
   const max = harbor.cases_per_pallet_max;
   const per = parsePerPallet(text, max);
   const dirty = per !== null && per !== item.cases_per_pallet;
@@ -138,7 +140,8 @@ function ItemRow({ item, harbor }: { item: HarborItem; harbor: Harbor }) {
           {dirty && (
             <button
               type="button"
-              disabled={save.isPending}
+              disabled={save.isPending || locked}
+              title={hint}
               onClick={() => save.mutate({ code: item.item_code, cases_per_pallet: per })}
               className={quietButton}
             >
@@ -147,7 +150,8 @@ function ItemRow({ item, harbor }: { item: HarborItem; harbor: Harbor }) {
           )}
           <button
             type="button"
-            disabled={per === null || add.isPending}
+            disabled={per === null || add.isPending || locked}
+            title={hint}
             onClick={() =>
               per !== null &&
               add.mutate({ rows: [{ item_code: item.item_code, cases_per_pallet: per }] })
@@ -164,6 +168,7 @@ function ItemRow({ item, harbor }: { item: HarborItem; harbor: Harbor }) {
 
 function Summary({ harbor }: { harbor: Harbor }) {
   const add = useAddHarborRows();
+  const { locked, hint } = useEditLock(); // a past day opens read only (ADR-035)
   const { totals } = harbor;
   const missing = totals.items - totals.priced_items;
   const priced = harbor.items.filter((i) => i.cases_per_pallet !== null);
@@ -190,7 +195,8 @@ function Summary({ harbor }: { harbor: Harbor }) {
       {priced.length > 0 && (
         <button
           type="button"
-          disabled={add.isPending}
+          disabled={add.isPending || locked}
+          title={hint}
           onClick={() =>
             add.mutate({
               rows: priced.map((i) => ({
@@ -211,6 +217,7 @@ function Summary({ harbor }: { harbor: Harbor }) {
 function WhatIf({ harbor }: { harbor: Harbor }) {
   const items = useItems();
   const add = useAddHarborRows();
+  const { locked, hint } = useEditLock(); // a past day opens read only (ADR-035)
   const [code, setCode] = useState("");
   const [casesText, setCasesText] = useState("");
   const [perText, setPerText] = useState("");
@@ -275,7 +282,8 @@ function WhatIf({ harbor }: { harbor: Harbor }) {
         />
         <button
           type="button"
-          disabled={!code || !cases || per === null || add.isPending}
+          disabled={!code || !cases || per === null || add.isPending || locked}
+          title={hint}
           onClick={() =>
             per !== null &&
             cases &&
@@ -295,6 +303,7 @@ function WhatIf({ harbor }: { harbor: Harbor }) {
 
 function SavedTable({ rows }: { rows: HarborRow[] }) {
   const remove = useDeleteHarborRow();
+  const { locked, hint } = useEditLock(); // a past day opens read only (ADR-035)
   if (rows.length === 0) {
     return (
       <p className="rounded-lg border border-rope bg-hull px-4 py-3 text-fog">
@@ -345,7 +354,8 @@ function SavedTable({ rows }: { rows: HarborRow[] }) {
               <td className="px-3 py-2 text-right">
                 <button
                   type="button"
-                  disabled={remove.isPending}
+                  disabled={remove.isPending || locked}
+                  title={hint}
                   onClick={() => remove.mutate({ id: r.id })}
                   className={quietButton}
                   aria-label={`Remove ${r.item_code} from your table`}

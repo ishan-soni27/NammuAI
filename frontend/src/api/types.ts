@@ -35,6 +35,10 @@ export interface HealthResponse {
   /** The count is "old" after this many days (yellow banner) and "very old" after the second (red). */
   stale_after_days?: number | null;
   very_stale_after_days?: number | null;
+  /** The earliest day "view as of" can show: a year of loads is kept (ADR-035). */
+  history_from?: string | null;
+  /** The BlueTide counts that can be viewed, oldest first. */
+  count_dates?: string[];
   last_load_at: string | null;
   version: string;
 }
@@ -388,6 +392,32 @@ export interface LoadRun {
   git_sha: string | null;
   files: { name: string; sha256: string; rows: number }[];
   summary: Record<string, unknown>;
+  /** An undo: this load put back that load's files (ADR-035). */
+  restored_from_run_id?: number | null;
+  undone_at?: string | null;
+  undone_by?: string | null;
+}
+
+/** GET /loads/undo: what "Undo the last load" would do (ADR-035). */
+export interface LoadBrief {
+  load_run_id: number;
+  snapshot_date: string | null;
+  loaded_at: string | null;
+  loaded_by: string;
+}
+
+export interface UndoPreview {
+  possible: boolean;
+  reason: string | null;
+  undo: LoadBrief | null;
+  restore: LoadBrief | null;
+}
+
+export interface UndoResult {
+  undone_load_run_id: number;
+  restored_from_run_id: number;
+  new_load_run_id: number;
+  snapshot_date: string;
 }
 
 export interface Rule {
@@ -481,7 +511,7 @@ export interface ImportReport {
 export interface Import {
   id: number;
   kind: "bluetide";
-  status: "open" | "checked" | "loaded" | "failed" | "discarded";
+  status: "open" | "checked" | "loaded" | "failed" | "discarded" | "undone";
   created_at: string;
   created_by: string;
   slots: ImportSlot[];
@@ -490,6 +520,8 @@ export interface Import {
   confirm_code: string | null;
   load_run_id: number | null;
   error: string | null;
+  /** The largest file one upload takes (each file is its own request; Vercel caps a request at 4.5 MB). */
+  max_file_bytes?: number;
 }
 
 // ---- Harbor storage (P1 #1; ADR-031): mirrors HarborOut in schemas.py ----------------------

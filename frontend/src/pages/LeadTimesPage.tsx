@@ -10,6 +10,7 @@ import { useUpdateVendor, useVendors } from "../api/queries";
 import type { Vendor } from "../api/types";
 import { QueryState } from "../components/QueryState";
 import { Term } from "../components/Term";
+import { useEditLock } from "../lib/editLock";
 import { formatTimestamp } from "../lib/dates";
 import { weeks } from "../lib/format";
 
@@ -18,6 +19,7 @@ const toDays = (weeksText: string) => Math.round(Number(weeksText) * 7);
 
 function VendorRow({ vendor }: { vendor: Vendor }) {
   const save = useUpdateVendor();
+  const { locked, hint } = useEditLock(); // a past day opens read only (ADR-035)
   const [lead, setLead] = useState(toWeeks(vendor.lead_time_days));
   const [cushion, setCushion] = useState(toWeeks(vendor.cushion_days));
   const [note, setNote] = useState(vendor.note ?? "");
@@ -108,7 +110,8 @@ function VendorRow({ vendor }: { vendor: Vendor }) {
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <button
           type="submit"
-          disabled={!changed || save.isPending}
+          disabled={!changed || save.isPending || locked}
+          title={hint}
           className="rounded-md bg-ink px-4 py-2 font-semibold text-hull disabled:opacity-40"
         >
           {save.isPending ? "Saving…" : `Save ${vendor.name}`}

@@ -14,6 +14,7 @@ import { Link } from "react-router";
 import type { ItemCard } from "../api/types";
 import { formatShortDate } from "../lib/dates";
 import { dayWithRelative, duration, qty, weeks } from "../lib/format";
+import { useEditLock } from "../lib/editLock";
 import { itemName } from "../lib/names";
 import { HandledNoteView } from "./HandledNoteView";
 import { MarkHandledDialog } from "./MarkHandledDialog";
@@ -163,6 +164,7 @@ export function OrderRow({
   showStatus?: boolean;
 }) {
   const [handling, setHandling] = useState(false);
+  const { locked, hint } = useEditLock(); // a past day opens read only (ADR-035)
   const uom = card.sell_uom;
   const itemLink = `/items/${encodeURIComponent(card.item_code)}`;
   // A note whose date has passed no longer counts, so the card shows the item's real status (A25).
@@ -223,8 +225,10 @@ export function OrderRow({
           {!card.handled_note && (
             <button
               type="button"
+              disabled={locked}
+              title={hint}
               onClick={() => setHandling(true)}
-              className="rounded-md border border-ink px-3 py-1.5 font-semibold hover:bg-ice"
+              className="rounded-md border border-ink px-3 py-1.5 font-semibold hover:bg-ice disabled:cursor-not-allowed disabled:opacity-50"
             >
               Mark as handled
             </button>

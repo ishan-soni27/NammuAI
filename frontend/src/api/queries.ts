@@ -26,6 +26,8 @@ import type {
   LoadRun,
   OnTheWayLine,
   Rule,
+  UndoPreview,
+  UndoResult,
   Vendor,
 } from "./types";
 
@@ -140,6 +142,8 @@ function refreshAfterEdit(client: QueryClient) {
     ["data-issues"],
     keys.loadRuns,
     keys.harbor,
+    ["undo-preview"],
+    ["health"],
   ];
   for (const key of all) {
     void client.invalidateQueries({ queryKey: key });
@@ -262,6 +266,25 @@ export const useDiscardImport = () =>
   useEdit(
     (v: { id: number }) => apiSend<Import>("DELETE", `/imports/${v.id}`),
     () => "Import discarded",
+  );
+
+// ---- Undo the last load (ADR-035) ------------------------------------------------------------
+
+export const useUndoPreview = () =>
+  useQuery({
+    queryKey: ["undo-preview"],
+    queryFn: ({ signal }) => apiGet<UndoPreview>("/loads/undo", signal),
+  });
+
+export const useUndoLastLoad = () =>
+  useEdit(
+    (v: { load_run_id: number }) => apiSend<UndoResult>("POST", "/loads/undo", v),
+    (_v, r) =>
+      `Load #${r.undone_load_run_id} undone. The numbers use load #${r.restored_from_run_id}'s files again.`,
+    (client) => {
+      void client.invalidateQueries({ queryKey: ["health"] });
+      void client.invalidateQueries({ queryKey: ["undo-preview"] });
+    },
   );
 
 // ---- Harbor storage (P1 #1; ADR-031) -------------------------------------------------------

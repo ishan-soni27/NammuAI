@@ -2,17 +2,20 @@
  * The top bar on every page: the app name, the day the numbers are for ("Friday, November 27, 2026"),
  * how old BlueTide's stock count is, the page links, the "view as of" switch and who is using the app.
  * "Today" is Boston's calendar date from the API (ADR-034), never the browser clock, so everyone sees
- * the same day as the numbers. "View as of" (Ishan 2026-11-26) picks an earlier day, from the day after
- * the count up to today, for this browser tab only (lib/viewDate.ts).
+ * the same day as the numbers. "View as of" (Ishan 2026-11-26) picks an earlier day, for this browser
+ * tab only (lib/viewDate.ts): back to the oldest BlueTide files kept, a year (ADR-035). A day before the
+ * latest count is a past day, from the count that was current then, and opens read only.
  * Below the bar, DateBanners says when the view isn't today or the count is getting old.
- * Fed by: GET /api/v1/health → as_of, snapshot_date, data_date; lib/actor.ts for the name.
+ * Fed by: GET /api/v1/health → as_of, snapshot_date, data_date, history_from, count_dates; lib/actor.ts.
  */
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Link } from "react-router";
 import { useHealth } from "../api/health";
 import { formatLongDate, formatShortDate } from "../lib/dates";
+import { countFor, useEditLock } from "../lib/editLock";
 import { countAge, daysBetween } from "../lib/format";
-import { useSetViewDate, useViewDate } from "../lib/viewDate";
+import { setPastEdit, usePastEditOn, useSetViewDate, useViewDate } from "../lib/viewDate";
+import { PastEditDialog } from "./PastEditDialog";
 
 const LINKS = [
   { to: "/", label: "Monday" },
@@ -28,7 +31,7 @@ interface AppHeaderProps {
   onChangeActor: () => void;
 }
 
-/** A view date the server would refuse (before the data date, or after today) goes back to today. */
+/** A view date the server would refuse (before the oldest files kept, or after today) goes back to today. */
 function useKeepViewInRange(today?: string, earliest?: string | null) {
   const view = useViewDate();
   const setView = useSetViewDate();
@@ -42,9 +45,11 @@ export function AppHeader({ actor, onChangeActor }: AppHeaderProps) {
   const { data } = useHealth();
   const view = useViewDate();
   const setView = useSetViewDate();
-  useKeepViewInRange(data?.as_of, data?.data_date);
+  const earliest = data?.history_from ?? data?.data_date ?? data?.as_of;
+  useKeepViewInRange(data?.as_of, earliest);
   const shown = view ?? data?.as_of;
-  const earliest = data?.data_date ?? data?.as_of;
+  // The count behind the day shown: the newest before it (a past day has an older one).
+  const count = shown ? countFor(shown, data?.count_dates, data?.snapshot_date) : null;
 
   return (
     <header className="border-b border-rope bg-hull">
@@ -54,11 +59,10 @@ export function AppHeader({ actor, onChangeActor }: AppHeaderProps) {
         </Link>
         <p className="text-fog">
           {shown ? formatLongDate(shown) : " "}
-          {shown && data?.snapshot_date && (
+          {shown && count && (
             <span className="text-sm">
               {" "}
-              · BlueTide count of {formatShortDate(data.snapshot_date)} (
-              {countAge(daysBetween(data.snapshot_date, shown))})
+              · BlueTide count of {formatShortDate(count)} ({countAge(daysBetween(count, shown))})
             </span>
           )}
         </p>
@@ -113,7 +117,9 @@ export function AppHeader({ actor, onChangeActor }: AppHeaderProps) {
 }
 
 /**
- * The strips under the header (ADR-034):
+ * The strips under the header (ADR-034, ADR-035):
+ *   - a PAST day (before the latest count): yellow "Viewing a past day … Read only" with Edit (the
+ *     four-box warning) and Back to today; once editing is on, red "Editing a past day" with Stop editing;
  *   - yellow "Viewing as of …" while the switch shows an earlier day, with "Back to today";
  *   - otherwise, once BlueTide's count is older than a week (stale_after_days), a reminder that the
  *     stock since then is estimated and this week's files should be uploaded: yellow, then red after
@@ -123,7 +129,77 @@ export function DateBanners() {
   const { data } = useHealth();
   const view = useViewDate();
   const setView = useSetViewDate();
+  const editing = usePastEditOn();
+  const { isPast } = useEditLock();
+  const [warning, setWarning] = useState(false);
   if (!data) return null;
+
+  if (view && isPast) {
+    const count = countFor(view, data.count_dates, data.snapshot_date);
+    const back = (
+      <button
+        type="button"
+        onClick={() => setView(null)}
+        className="rounded-md border border-ink px-2.5 py-0.5 font-semibold hover:bg-hull"
+      >
+        Back to today
+      </button>
+    );
+    if (editing) {
+      return (
+        <Strip tone="red" label="Editing a past day">
+          <span>
+            <span aria-hidden="true">⚠ </span>
+            <span className="font-semibold">
+              Editing a past day ({formatShortDate(view)}).
+            </span>{" "}
+            Changes apply to what the app knows now and can change today's numbers too. Every change
+            is recorded.
+          </span>
+          <span className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setPastEdit(false)}
+              className="rounded-md border border-red bg-hull px-2.5 py-0.5 font-semibold"
+            >
+              Stop editing
+            </button>
+            {back}
+          </span>
+        </Strip>
+      );
+    }
+    return (
+      <Strip tone="yellow" label="Viewing a past day, read only">
+        <span>
+          <span className="font-semibold">Viewing a past day: {formatLongDate(view)}</span>, from
+          BlueTide's count of {count ? formatShortDate(count) : "?"} (the latest is{" "}
+          {data.snapshot_date ? formatShortDate(data.snapshot_date) : "?"}).{" "}
+          <span className="font-semibold">Read only.</span>
+        </span>
+        <span className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setWarning(true)}
+            className="rounded-md border border-ink px-2.5 py-0.5 font-semibold hover:bg-hull"
+          >
+            Edit
+          </button>
+          {back}
+        </span>
+        <PastEditDialog
+          key={warning ? "open" : "closed"}
+          open={warning}
+          day={view}
+          onClose={() => setWarning(false)}
+          onConfirm={() => {
+            setPastEdit(true);
+            setWarning(false);
+          }}
+        />
+      </Strip>
+    );
+  }
 
   if (view && view < data.as_of) {
     return (
