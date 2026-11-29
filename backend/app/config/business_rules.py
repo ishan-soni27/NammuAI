@@ -37,7 +37,7 @@ from datetime import date, timedelta
 from functools import lru_cache
 from typing import Any
 
-from app.config.clock import business_today
+from app.config import clock
 from app.config.settings import get_settings
 
 
@@ -61,18 +61,19 @@ class BusinessRules:
     # ---- Dates -------------------------------------------------------------------------
     as_of_date: date = _rule(
         date(2026, 11, 16),
-        doc="Today: Boston's calendar date. Deadlines, statuses, expiry and the six-month line are "
-        "judged on it. (This value is only the fallback for code with no clock, such as the golden "
-        "tests: the assignment's Monday, November 16, 2026.)",
-        source="Ishan 2026-11-26 (ADR-034): 'use a real calendar … running in Boston timing … it has to "
-        "be dynamic.' AS_OF_DATE in the environment overrides it (tests); a viewer can 'view as of' "
-        "an earlier day (X-As-Of).",
+        doc="The day the numbers are for. The app opens on the day after the latest BlueTide count; "
+        "'See today' shows Boston's calendar date, and 'view as of' any day in the last year. Deadlines, "
+        "statuses, expiry and the six-month line are judged on it. (This value is only the fallback for "
+        "code with no clock or data, such as the golden tests: the assignment's Monday, November 16, 2026.)",
+        source="Ishan 2026-11-29 (ADR-037): open on the latest count's data date. ADR-034: Boston's "
+        "calendar for 'See today'. AS_OF_DATE in the environment pins it (tests); a viewer can pick "
+        "another day (X-As-Of).",
     )
     data_date: date | None = _rule(
         None,
         doc="The day after the latest BlueTide stock count: the projection starts here, from the "
         "counted stock, and what we know (the selling rate, the season pattern, late POs) is measured "
-        "to here. Between it and today the stock is estimated. None = the same as today.",
+        "to here. Between it and a later day shown the stock is estimated. None = the same as the day shown.",
         source="ADR-034 (Ishan's answers 2026-11-26: show both the count and an estimate; POs due "
         "since the count aren't counted).",
     )
@@ -84,13 +85,13 @@ class BusinessRules:
     stale_data_days: int = _rule(
         7,
         unit="days",
-        doc="How old BlueTide's stock count can get before every page asks for this week's upload.",
-        source="Ishan's weekly loop (ADR-032): Dana uploads every Monday. ADR-034.",
+        doc="How old BlueTide's stock count can get before the today view asks for this week's upload.",
+        source="Ishan's weekly loop (ADR-032): Dana uploads every Monday. ADR-034, ADR-037.",
     )
     very_stale_data_days: int = _rule(
         14,
         unit="days",
-        doc="How old the stock count can get before that reminder turns red (two missed uploads).",
+        doc="How old the stock count can get before the today view turns red (two missed uploads).",
         source="ADR-034 (Claude's default, flagged to Ishan).",
     )
 
@@ -372,17 +373,32 @@ class BusinessRules:
 def get_business_rules() -> BusinessRules:
     """The rules with no clock and no data: the AS_OF_DATE override if set, else the fallback date.
 
-    Requests use rules_for (today from the clock), loads use rules_for_load. Cached: it holds no "today"
-    that could go stale overnight (server_today reads the clock on every call).
+    Requests use rules_for (the day shown), loads use rules_for_load. Cached: it holds no "today" that
+    could go stale overnight (server_today reads the clock on every call).
     """
     override = get_settings().as_of_date
     return replace(BusinessRules(), as_of_date=override) if override else BusinessRules()
 
 
 def server_today() -> date:
-    """Today for this server: the AS_OF_DATE override (tests, a fixed demo), else Boston's calendar date."""
+    """The calendar date for this server: the AS_OF_DATE override (tests, a fixed demo), else Boston's date.
+
+    Used for "See today", the upper limit of "view as of", upload validation and how old the count is.
+    It is NOT the day the app opens on (default_day, ADR-037).
+    """
     override = get_settings().as_of_date
-    return override or business_today(get_business_rules().business_timezone)
+    return override or clock.business_today(get_business_rules().business_timezone)
+
+
+def default_day(latest_data_date: date | None) -> date:
+    """The day the app shows when a request names none (ADR-037): the latest load's data date.
+
+    AS_OF_DATE, when set, pins it (tests, a fixed demo), as it pins the calendar. Before any load there's no
+    data date, so it falls back to the calendar date. The caller looks up the load (config/ never reads the
+    database). Example: latest count 2026-11-15 -> 2026-11-16, whatever Boston's date is.
+    """
+    override = get_settings().as_of_date
+    return override or latest_data_date or server_today()
 
 
 def data_date_of(snapshot_date: date | None) -> date | None:
@@ -403,7 +419,10 @@ def rules_for_load(snapshot_date: date) -> BusinessRules:
 
 @lru_cache(maxsize=64)
 def rules_for(snapshot_date: date | None, today: date) -> BusinessRules:
-    """The rules for a request (ADR-034): `today` is the calendar day, `data_date` the day after the count.
+    """The rules for a request (ADR-034): `today` is the day shown, `data_date` the day after the count.
+
+    The day shown is the latest data date by default (ADR-037), Boston's date for "See today", or a viewed
+    day.
 
     If the latest count is somehow newer than today (a clock override older than the data), today moves up
     to the data date: the data proves that day has come. Cached per (count, today).

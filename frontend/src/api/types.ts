@@ -24,15 +24,19 @@ export interface HealthResponse {
   status: "ok" | "degraded";
   db: "ok" | "down" | "not_configured";
   schema_ready: boolean;
-  /** Today in Boston (ADR-034), from the server, never the browser clock. Ignores the "view as of" date. */
+  /** The day the app opens on: the day after the latest BlueTide count (ADR-037). Ignores the "view as of" date. */
   as_of: string;
+  /** Boston's calendar date (ADR-034), from the server, never the browser clock: "See today", and the last day you can view. */
+  calendar_today: string;
   /** The date of BlueTide's stock count in the latest load (null before the first load). */
   snapshot_date?: string | null;
   /** The day after that count: where the numbers start, and the earliest day you can view. */
   data_date?: string | null;
-  /** Days from the count to today. */
+  /** Days from the count to as_of. */
   days_since_count?: number | null;
-  /** The count is "old" after this many days (yellow banner) and "very old" after the second (red). */
+  /** Days from the count to calendar_today: the age the today view shows. */
+  calendar_days_since_count?: number | null;
+  /** In the today view: ask for this week's upload after this many days, and turn red after the second. */
   stale_after_days?: number | null;
   very_stale_after_days?: number | null;
   /** The earliest day "view as of" can show: a year of loads is kept (ADR-035). */
@@ -173,7 +177,7 @@ export interface Summary {
 
 /** GET /dashboard */
 export interface Dashboard {
-  /** The day these numbers are for: today in Boston, or the "view as of" date. */
+  /** The day these numbers are for: the day after the latest count, or the "See today" / "view as of" date. */
   as_of: string;
   data_snapshot_date: string | null;
   /** The day after the count: the numbers between it and as_of are estimated. */

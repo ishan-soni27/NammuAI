@@ -93,8 +93,8 @@ export function OnTheWayPage() {
   const q = useDeferredValue(search.trim());
   const lines = useOnTheWay(q);
   const viewDate = useViewDate();
-  const today = useHealth().data?.as_of;
-  const asOf = viewDate ?? today;
+  const defaultDay = useHealth().data?.as_of; // the day after the latest count (ADR-037)
+  const asOf = viewDate ?? defaultDay;
 
   return (
     <div className="space-y-4">

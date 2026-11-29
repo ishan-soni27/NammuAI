@@ -65,7 +65,10 @@ def test_check_database_reports_down_for_unreachable_server(monkeypatch: pytest.
 
 
 def test_health_as_of_is_the_business_date(client: TestClient) -> None:
-    assert client.get("/api/v1/health").json()["as_of"] == "2026-11-16"
+    # AS_OF_DATE (conftest: 2026-11-16) pins both the default day and the calendar (ADR-037).
+    body = client.get("/api/v1/health").json()
+    assert body["as_of"] == "2026-11-16"
+    assert body["calendar_today"] == "2026-11-16"
 
 
 def test_health_answers_head_for_uptime_monitors(client: TestClient) -> None:

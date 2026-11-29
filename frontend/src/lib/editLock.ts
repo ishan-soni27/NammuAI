@@ -9,7 +9,7 @@ import { useHealth } from "../api/health";
 import { usePastEditOn, useViewDate } from "./viewDate";
 
 export const READ_ONLY_HINT =
-  "Read only: you're viewing a past day. Use Edit in the yellow strip to change things, or go back to today.";
+  "Read only: you're viewing a past day. Use Edit in the yellow strip to change things, or go back to the latest count.";
 
 export function useEditLock(): { isPast: boolean; locked: boolean; hint: string | undefined } {
   const view = useViewDate();

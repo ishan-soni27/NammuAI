@@ -1,16 +1,16 @@
 /**
- * "View as of" (Ishan 2026-11-26, ADR-034): look at the numbers as they stood on an earlier day,
- * from the day after BlueTide's latest stock count up to today. Null means today (Boston's date,
- * from the server).
+ * The day being viewed. Null means the default day: the day after BlueTide's latest stock count (ADR-037),
+ * from the server. "See today" in the header sets it to Boston's calendar date (also from the server), and
+ * "View as of" (ADR-034, ADR-035) to any day from the oldest BlueTide files kept (a year back) to today.
  *
- * Kept for this browser tab only (sessionStorage), so a new visit always opens on today.
+ * Kept for this browser tab only (sessionStorage), so a new visit always opens on the latest count.
  * api/client.ts sends it as X-As-Of on every request and DownloadLink adds ?as_of=, so the server
  * computes everything for that day; edits made while viewing are dated by it too.
  * Storage can be blocked (private mode), so every access is wrapped; then the view lasts until reload.
  *
  * A PAST day (before the latest BlueTide count; ADR-035) opens read only. "Edit" in the banner, after the
  * four-box warning (Ishan 2026-11-29), turns editing on for that day in this tab. It's kept in memory only,
- * so it goes off when the day changes, on "Back to today", or on a reload; the client then sends
+ * so it goes off when the day changes, on "Back to latest count", or on a reload; the client then sends
  * X-Past-Edit: confirmed with each change, which the API requires on a past day.
  */
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,7 +32,7 @@ function read(): string | null {
 let current: string | null = read();
 let pastEditFor: string | null = null; // the past day editing was turned on for (memory only)
 
-/** The day being viewed ("YYYY-MM-DD"), or null for today. */
+/** The day being viewed ("YYYY-MM-DD"), or null for the default day (the latest count's). */
 export function getViewDate(): string | null {
   return current;
 }
@@ -74,7 +74,7 @@ export function setPastEdit(on: boolean): void {
   for (const listener of listeners) listener();
 }
 
-/** Change the day being viewed (null = back to today) and reload every number for it. */
+/** Change the day being viewed (null = back to the latest count) and reload every number for it. */
 export function useSetViewDate(): (value: string | null) => void {
   const client = useQueryClient();
   return useCallback(
@@ -82,7 +82,7 @@ export function useSetViewDate(): (value: string | null) => void {
       const next = value && ISO_DATE.test(value) ? value : null;
       if (next === current) return;
       store(next);
-      // Every number depends on the day; health doesn't (it always reports today and the count).
+      // Every number depends on the day; health doesn't (it always reports the default day, today and the count).
       void client.resetQueries({ predicate: (q) => q.queryKey[0] !== "health" });
     },
     [client],

@@ -1,8 +1,10 @@
 """Today is Boston's calendar date; the numbers stay honest as the count ages (ADR-034, Ishan 2026-11-26).
 
 The data is BlueTide's count of Sun Nov 15. These tests move "today" to Fri Nov 27 (11 days later, no new
-upload) with the AS_OF_DATE override, as if Dana opened the app that morning, and use the "view as of"
-switch (X-As-Of, or ?as_of= on a download) to look at Mon Nov 16, the day after the count.
+upload) with the AS_OF_DATE override, which pins both the calendar and the day the app opens on (ADR-037),
+as if Dana pressed "See today" that morning. They use the "view as of" switch (X-As-Of, or ?as_of= on a
+download) to look at Mon Nov 16, the day after the count. tests/api/test_default_day.py covers the
+production setup (no override: the app opens on Nov 16).
 """
 
 from __future__ import annotations
@@ -142,6 +144,7 @@ def test_health_reports_boston_today_and_how_old_the_count_is(api: TestClient, n
         "2026-11-16",
         12,
     )
+    assert (h["calendar_today"], h["calendar_days_since_count"]) == ("2026-11-27", 12)
     assert (h["stale_after_days"], h["very_stale_after_days"]) == (7, 14)
 
 

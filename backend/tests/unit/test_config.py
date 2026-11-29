@@ -115,16 +115,39 @@ def test_daylight_saving_is_handled(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_server_today_reads_the_clock_unless_overridden(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.config import business_rules as br
+    from app.config import clock
 
     monkeypatch.setenv("AS_OF_DATE", "")
     clear_config_caches()
     monkeypatch.setattr(
-        br, "business_today", lambda tz: date(2026, 12, 7) if tz == "America/New_York" else None
+        clock, "business_today", lambda tz: date(2026, 12, 7) if tz == "America/New_York" else None
     )
     assert br.server_today() == date(2026, 12, 7)
     monkeypatch.setenv("AS_OF_DATE", "2026-11-16")
     clear_config_caches()
     assert br.server_today() == date(2026, 11, 16)
+
+
+def test_default_day_is_the_data_date_unless_pinned(monkeypatch: pytest.MonkeyPatch) -> None:
+    # ADR-037: the app opens on the latest count's data date. AS_OF_DATE pins it (and the calendar) without
+    # reading the clock; before any load, the calendar date.
+    from app.config import business_rules as br
+    from app.config import clock
+
+    def no_clock(tz: str) -> date:
+        raise AssertionError("the clock was read while AS_OF_DATE is set")
+
+    monkeypatch.setattr(clock, "business_today", no_clock)
+    monkeypatch.setenv("AS_OF_DATE", "2026-11-27")
+    clear_config_caches()
+    assert br.default_day(date(2026, 11, 16)) == date(2026, 11, 27)
+    assert br.default_day(None) == br.server_today() == date(2026, 11, 27)
+
+    monkeypatch.setenv("AS_OF_DATE", "")
+    monkeypatch.setattr(clock, "business_today", lambda tz: date(2026, 12, 5))
+    clear_config_caches()
+    assert br.default_day(date(2026, 11, 16)) == date(2026, 11, 16)
+    assert br.default_day(None) == br.server_today() == date(2026, 12, 5)
 
 
 def test_rules_carry_today_and_the_data_date() -> None:

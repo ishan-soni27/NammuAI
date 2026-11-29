@@ -1,7 +1,7 @@
 /**
  * The warning before editing on a past day (Ishan 2026-11-29, ADR-035): "a very strict warning ... require it to
  * check off 3-4 boxes and say that it can cause errors". All four boxes must be ticked before "Turn on editing"
- * works. Editing then stays on for that day in this tab only, and goes off on another day, Back to today, Stop
+ * works. Editing then stays on for that day in this tab only, and goes off on another day, Back to latest count, Stop
  * editing or a reload. The API refuses past-day changes without it too (409 past_day_read_only).
  */
 import { useState } from "react";
@@ -53,7 +53,7 @@ export function PastEditDialog({ open, day, onClose, onConfirm }: Props) {
         </fieldset>
         <p className="text-sm text-fog">
           Editing stays on for {d} in this tab only. It goes off when you pick another day, go back
-          to today, press Stop editing or reload the page.
+          to the latest count, press Stop editing or reload the page.
         </p>
         <div className="flex flex-wrap gap-3">
           <button

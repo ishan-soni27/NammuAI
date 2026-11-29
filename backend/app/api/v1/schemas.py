@@ -44,17 +44,31 @@ class HealthResponse(BaseModel):
     db: Literal["ok", "down", "not_configured"]
     schema_ready: bool = Field(description="False until database migrations have been run.")
     as_of: date = Field(
-        description="Today: Boston's calendar date (AS_OF_DATE overrides it for tests and demos)."
+        description="The day the app opens on: the day after the latest stock count (ADR-037). AS_OF_DATE "
+        "pins it for tests and demos; before any load, Boston's calendar date."
+    )
+    calendar_today: date = Field(
+        description="Boston's calendar date (AS_OF_DATE pins it too): 'See today' and the last day "
+        "'view as of' can show."
     )
     snapshot_date: date | None = Field(
         default=None, description="The date of BlueTide's stock count in the latest load (null before one)."
     )
     data_date: date | None = Field(
-        default=None, description="The day after that count: the earliest day a viewer can 'view as of'."
+        default=None, description="The day after that count: the projection's day 0 (a past day is earlier)."
     )
-    days_since_count: int | None = Field(default=None, description="How old the stock count is, in days.")
-    stale_after_days: int | None = Field(default=None, description="Ask for this week's upload after this.")
-    very_stale_after_days: int | None = Field(default=None, description="The reminder turns red after this.")
+    days_since_count: int | None = Field(
+        default=None, description="How old the stock count is on the day the app opens on (as_of), in days."
+    )
+    calendar_days_since_count: int | None = Field(
+        default=None, description="How old the stock count is on Boston's calendar date, in days."
+    )
+    stale_after_days: int | None = Field(
+        default=None, description="The today view asks for this week's upload after this (calendar days)."
+    )
+    very_stale_after_days: int | None = Field(
+        default=None, description="The today view turns red after this (calendar days)."
+    )
     history_from: date | None = Field(
         default=None, description="The earliest day 'view as of' can show (a year of loads is kept, ADR-035)."
     )

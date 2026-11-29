@@ -1,12 +1,15 @@
 """Request dependencies shared by the routers.
 
-`request_rules`: the business rules for this request (ADR-034, ADR-035).
-  - today      = Boston's calendar date (config/clock.py), or the AS_OF_DATE override (tests, a fixed demo);
+`request_rules`: the business rules for this request (ADR-034, ADR-035, ADR-037).
+  - default    = with no day named, the latest load's data date (the day after its count; ADR-037), or the
+                 AS_OF_DATE override (tests, a fixed demo). Before any load, the calendar date;
+  - today      = Boston's calendar date (config/clock.py; AS_OF_DATE pins it too): the "See today" view and
+                 the last day a viewer can pick;
   - data date  = the day after the stock count of the load that describes the day being shown (the
                  projection starts there, and the stock between it and that day is estimated);
-  - view as of = a viewer may look at an earlier day (the header's "view as of" switch sends X-As-Of; a plain
-                 download link sends ?as_of=). Any day from the first kept load (a year back) to today. A day
-                 before the latest count is a PAST day: it uses the load that was current then.
+  - view as of = a viewer may pick another day (the header's "See today" and "view as of" send X-As-Of; a
+                 plain download link sends ?as_of=). Any day from the first kept load (a year back) to today.
+                 A day before the latest count is a PAST day: it uses the load that was current then.
 
 `edit_rules`: the same, for requests that change something. On a past day they're refused unless the viewer
 turned editing on (X-Past-Edit: confirmed, after the four-box warning; Ishan 2026-11-29), and the change is
@@ -20,7 +23,13 @@ from datetime import date
 from fastapi import Depends, Header, Query
 from sqlalchemy.orm import Session
 
-from app.config.business_rules import BusinessRules, get_business_rules, rules_for, server_today
+from app.config.business_rules import (
+    BusinessRules,
+    default_day,
+    get_business_rules,
+    rules_for,
+    server_today,
+)
 from app.db.session import get_db
 from app.errors import AppError
 from app.planning.explain import day
@@ -45,7 +54,7 @@ def request_rules(
     today = server_today()
     view = _view_date(x_as_of) or _view_date(as_of)
     if view is None:
-        return rules_for(latest.snapshot_date, today)
+        return rules_for(latest.snapshot_date, default_day(latest.data_date))
     earliest = history_from(db, today, get_business_rules().history_keep_days) or view
     last = max(today, latest.data_date or today)
     if not earliest <= view <= last:
@@ -72,6 +81,6 @@ def edit_rules(
             409,
             "past_day_read_only",
             f"You're viewing a past day ({day(rules.as_of_date)}), which opens read only. Turn on "
-            "editing first (it can cause errors), or go back to today.",
+            "editing first (it can cause errors), or go back to the latest count.",
         )
     return rules

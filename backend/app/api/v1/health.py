@@ -1,4 +1,4 @@
-"""GET /api/v1/health: is the API up, can it reach the database, what is "today"?
+"""GET /api/v1/health: is the API up, can it reach the database, which day does the app open on?
 
 Always answers 200 (see services/health_service.py for why). `status` says whether
 everything is fine. Also accepts HEAD, because uptime monitors (the keep-warm ping, §15)
@@ -10,7 +10,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 
 from app.api.v1.schemas import HealthResponse
-from app.config.business_rules import rules_for, server_today
+from app.config.business_rules import data_date_of, default_day, rules_for, server_today
 from app.config.settings import Settings, get_settings
 from app.services.health_service import DatabaseHealth, check_database
 
@@ -28,22 +28,26 @@ def health(
     db_health: DatabaseHealth = Depends(get_database_health),
     settings: Settings = Depends(get_settings),
 ) -> HealthResponse:
-    """Report API and database health, today's business date (Boston), and how old the stock count is.
+    """Report API and database health, the day the app opens on, Boston's date, and how old the count is.
 
-    Health never opens a request session, so it still answers when the database is down.
+    `as_of` is the default day (the latest count's data date, ADR-037); `calendar_today` is Boston's date,
+    for "See today" and the end of "view as of". Health never opens a request session, so it still answers
+    when the database is down.
     """
-    rules = rules_for(db_health.snapshot_date, server_today())
+    snapshot = db_health.snapshot_date
+    rules = rules_for(snapshot, default_day(data_date_of(snapshot)))
+    calendar = server_today()
     healthy = db_health.db == "ok" and db_health.schema_ready
     return HealthResponse(
         status="ok" if healthy else "degraded",
         db=db_health.db,
         schema_ready=db_health.schema_ready,
         as_of=rules.as_of_date,
-        snapshot_date=db_health.snapshot_date,
-        data_date=rules.data_date if db_health.snapshot_date else None,
-        days_since_count=(rules.as_of_date - db_health.snapshot_date).days
-        if db_health.snapshot_date
-        else None,
+        calendar_today=calendar,
+        snapshot_date=snapshot,
+        data_date=rules.data_date if snapshot else None,
+        days_since_count=(rules.as_of_date - snapshot).days if snapshot else None,
+        calendar_days_since_count=(calendar - snapshot).days if snapshot else None,
         stale_after_days=rules.stale_data_days,
         very_stale_after_days=rules.very_stale_data_days,
         history_from=db_health.history_from,

@@ -1,9 +1,10 @@
 /**
  * useHealth(): GET /api/v1/health, the first call every page makes.
  *
- * It tells the header which date is "today" (Boston's calendar date from the server, ADR-034; never
- * the browser clock), how old BlueTide's count is, and whether the database is reachable. Retries a
- * few times because a sleeping server can take a while to answer the first call.
+ * It tells the header which day the app opens on (the day after BlueTide's latest count, ADR-037), Boston's
+ * calendar date for "See today" (from the server, ADR-034; never the browser clock), how old BlueTide's count
+ * is, and whether the database is reachable. Retries a few times because a sleeping server can take a while
+ * to answer the first call.
  */
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "./client";
