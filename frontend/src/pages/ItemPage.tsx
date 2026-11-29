@@ -22,7 +22,7 @@ import { SetPoDate } from "../components/SetPoDate";
 import { StatusChip, TagChip } from "../components/StatusChip";
 import { Term } from "../components/Term";
 import { useEditLock } from "../lib/editLock";
-import { formatShortDate, formatTimestamp, parseBusinessDate } from "../lib/dates";
+import { formatShortDate, parseBusinessDate } from "../lib/dates";
 import { duration, money, qty, unitWord, weeks } from "../lib/format";
 import { itemName } from "../lib/names";
 
@@ -184,11 +184,7 @@ function SettingsForm({ detail }: { detail: ItemDetail }) {
         >
           {save.isPending ? "Saving…" : "Save item settings"}
         </button>
-        {s?.updated_at && (
-          <span className="text-sm text-fog">
-            Last changed by {s.updated_by ?? "someone"} on {formatTimestamp(s.updated_at)}
-          </span>
-        )}
+        {/* No "Last changed by … on …" (Ishan 2026-11-29); every change is on the Activity page. */}
       </div>
     </form>
   );

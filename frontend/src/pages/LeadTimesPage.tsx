@@ -11,7 +11,6 @@ import type { Vendor } from "../api/types";
 import { QueryState } from "../components/QueryState";
 import { Term } from "../components/Term";
 import { useEditLock } from "../lib/editLock";
-import { formatTimestamp } from "../lib/dates";
 import { weeks } from "../lib/format";
 
 const toWeeks = (days: number) => String(Math.round((days / 7) * 10) / 10);
@@ -116,10 +115,9 @@ function VendorRow({ vendor }: { vendor: Vendor }) {
         >
           {save.isPending ? "Saving…" : `Save ${vendor.name}`}
         </button>
+        {/* No "Last changed by … on …" here (Ishan 2026-11-29): its real date read as a change from the
+            future while viewing an earlier day. Every change is on the Activity page. */}
         <span className="text-sm text-fog">
-          {vendor.updated_at
-            ? `Last changed by ${vendor.updated_by ?? "someone"} on ${formatTimestamp(vendor.updated_at)}.`
-            : "Not changed yet."}{" "}
           Stored as {vendor.lead_time_days} days to arrive and {vendor.cushion_days} days of
           cushion.
         </span>
