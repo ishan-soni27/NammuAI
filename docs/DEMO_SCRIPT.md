@@ -13,8 +13,8 @@ doesn't make sense within about a minute, I go back to Excel."
 end.
 
 Every number below was read from the live site, viewed as of Nov 16, on 2026-11-27. Viewed as of Nov 16, the numbers
-don't change from day to day. They only change if someone edits something or uploads newer files. If newer files are
-loaded, Nov 16 can no longer be viewed (the view starts the day after the latest count), so check the numbers again.
+don't change from day to day. They only change if someone edits something or uploads newer files. Nov 16 stays viewable
+for a year even after newer uploads (ADR-035). It then opens read only, with an Edit button behind a four-box warning.
 
 ## Before the demo (5 minutes early)
 1. Open https://nammu-ai.vercel.app/api/v1/health. It should say `"status":"ok","db":"ok"`, `"as_of"` = today's date
@@ -149,5 +149,9 @@ loaded, Nov 16 can no longer be viewed (the view starts the day after the latest
   today. Otherwise someone changed something (a handled note, a supplier setting, a PO date), or a newer upload moved
   the count. **Activity** shows who changed what; undo it there or on the item page.
 - **"You can view from … to today" error:** the view date is outside the range. Use **Back to today**, then pick Nov
-  16 again (or the day after the latest count, if newer files were loaded).
+  16 again.
+- **Buttons are greyed out and the strip says "Read only":** newer files were loaded, so Nov 16 is now a past day.
+  The numbers are the same. To demo the edits, press **Edit** and tick the four boxes (the strip turns red), or undo
+  the newer load on **Data** if it was a mistake.
+- **Someone loaded the wrong files:** **Data** → **Undo load #N** puts back the previous load's files.
 - **Anything else:** each error shows a reference id. Note it and keep going on another page.

@@ -48,6 +48,7 @@ Ishan owns every decision; "Claude proposed, Ishan approved" means the idea came
 | 032 | Scope | **BlueTide stays the record; the app is the weekly planning layer** (cut the record-keeping) |
 | 033 | The "why" | Numbers only, linked to source tables; one instruction for late-PO items; the chart writes off lost sales |
 | 034 | Real calendar | **Today is Boston's date**; the numbers start at the count and are estimated up to today; red Out of stock and Overdue; "view as of" |
+| 035 | Past days, undo | **A year of loads kept** (compressed); any past day rebuilt from its load, read only until a four-box warning; undo the last load |
 
 ---
 
@@ -1157,3 +1158,80 @@ appears (a rate per location), or someone can supply real pallet counts.
 - Dana uploads more or less often than weekly: tune `stale_data_days` and `very_stale_data_days`.
 - BlueTide gets a live feed, or a daily export: the gap shrinks to a day and the estimate barely matters.
 - Kestrel Bay works in another time zone: change `business_timezone`.
+
+## ADR-035 Past days for a year, read only until unlocked; undo the last load
+**Date:** 2026-11-29 · **Decided by:** Ishan (prompt log #42–#43: a, a year, editable past days behind "a very
+strict warning" with 3–4 boxes, starting in read mode); details by Claude.
+
+**Context.**
+- **Ishan:** "I want to be able to check the views and analysis of past history ... I won't be uploading new files but
+  I don't want that to be an issue." Until now "view as of" stopped at the latest count (ADR-034). One new upload and
+  Nov 16, the assignment's day, couldn't be viewed any more.
+- **Ishan:** "What happens in the event that I upload a random CSV file? Will I be able to delete and remove it?" A
+  random CSV was already refused at upload. But a valid file with the wrong contents, once loaded, couldn't be undone:
+  - its sales lines stayed in the accumulated history;
+  - and if its count was later, the right files were blocked as "older".
+- Raw rows (the source rows behind every number) are kept for 8 loads at about 9.4 MB each. A year of them wouldn't
+  fit the free database.
+
+**Decision.**
+- **Each load keeps a compressed copy of its seven files** (`load_inputs`, migration 0008): after the sales merge,
+  gzip(JSON), about 0.36 MB a load, around 19 MB a year.
+  - The copy is exact: values, line numbers, origins and row hashes come back unchanged, and a test pins it.
+  - It's kept for `history_keep_days` (365), plus the copy in effect at the start of the window.
+  - Loads made before this get a copy from their raw rows at the next load.
+- **A past day is rebuilt from the load that was current on it:** the newest count before that day. That load's
+  files go through the same loader and engine, with the same estimate up to the day (ADR-034).
+  - It uses Dana's knowledge **as it is now** (Ishan's choice a): lead times, PO dates, notes.
+  - The item page shows that load's own lots.
+  - Rebuilds are cached (the last 3 viewed). The rebuild takes about 0.1 s.
+- **"View as of"** covers the oldest kept load's first day (at most a year back) through today. Health reports
+  `history_from` and `count_dates`, so the header names the count behind any day.
+- **Past days open read only** (Ishan):
+  - every edit control is off, and the yellow strip says which count the day uses and that it's read only;
+  - **Edit** opens a warning that says editing can cause errors, with four boxes, all required:
+    1. changes apply to what the app knows now;
+    2. dates are checked against that day;
+    3. the day uses an older upload;
+    4. it can cause errors, and every change is recorded;
+  - once unlocked, the strip turns red ("Editing a past day") until Stop editing, another day, Back to today or a
+    reload (it's kept in memory only).
+  - **The server enforces it:** `edit_rules` refuses a change on a past day (409 `past_day_read_only`) unless the
+    request carries `X-Past-Edit: confirmed`.
+  - Each such change is also written to the event log as `past_day_edit`, with the day viewed.
+  - Uploads and undo are never available on a past day.
+- **Undo the last load** (Data page, `POST /loads/undo` with the latest load's id, plus a confirm box):
+  - it loads the previous load's files again as a **new** load (`restored_from_run_id`), and marks the undone load
+    and its upload "undone";
+  - doing it again pops the next one (the loads that count are uploads or laptop loads, not undo loads);
+  - what Dana told the app is untouched, and it's audited (`load.undo`).
+- **Upload safety:**
+  - errors name the uploaded file;
+  - binary files (spreadsheets, PDFs, UTF-16) are refused with a plain message;
+  - Excel's plain-CSV encoding (Windows-1252) is read, with a warning that Excel may have changed dates or codes;
+  - Start over deletes a discarded file's bytes;
+  - the browser checks the 4.4 MB limit itself, because a file over Vercel's 4.5 MB request cap never reaches the
+    API.
+
+**Alternatives.**
+- (a) **Keep raw rows for a year:** about 490 MB, over the free database. Rejected.
+- (b) **Snapshot each day's screens:** that can't show any day before it started, the item pages would need snapshots
+  too, and it isn't rebuilt from the data. Rejected.
+- (c) **Knowledge as it was on that day,** rebuilt from the Activity log: more faithful to "what it showed then", but
+  more work and more ways to go wrong. Ishan chose "as now" (a).
+- (d) **Past days strictly read only:** Ishan wanted them editable behind a strict warning.
+- (e) **Undo by rewriting the previous load in place:** the clean rows point at raw-row ids, so a new load is simpler
+  and keeps the log honest.
+
+**Tradeoffs.**
+- A past day mixes old BlueTide data with today's knowledge (for example, a PO date set since then). The yellow strip
+  and the warning say so.
+- Data notes and drill-down to raw rows still cover the newest 8 loads. A past day older than that shows its numbers
+  but not its data notes.
+- Undo can't go further back than the kept copies (a year).
+- Writing the copy adds about 0.3 s to a load.
+
+**Revisit when.**
+- Dana needs "exactly what it showed that day": rebuild knowledge from the audit log (c).
+- The database outgrows the free tier: shorten `history_keep_days`.
+- BlueTide exports get bigger than 4.4 MB per file: accept zipped uploads, or upload straight to storage.

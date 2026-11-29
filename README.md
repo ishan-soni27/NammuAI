@@ -61,6 +61,18 @@ times, a PO's real arrival date, "I've handled this one", and how many cases fit
   **Overdue by N days**;
 - a PO due since the last upload, or a date Dana set that has passed, isn't counted until an upload shows it.
 
+**Looking back, and taking an upload back** (ADR-035):
+- **View as of** goes back a year, even after newer uploads. Each load keeps a compressed copy of its files (about
+  0.36 MB), and a past day is rebuilt from the load that was current then.
+- A past day opens **read only**. Its yellow strip has an **Edit** button behind a warning with four boxes to tick.
+- Loaded the wrong files? **Undo load #N** on the Data page puts back the previous load's files, sales history
+  included. What Dana told the app isn't touched.
+- **Uploads:**
+  - a random CSV, a spreadsheet or a PDF is refused before anything is stored;
+  - a CSV saved by Excel is read, with a warning;
+  - each file can be up to 4.4 MB (the browser checks first);
+  - "Start over" deletes the file.
+
 | SHR-1620: why it's too late, as numbers | On the way: BlueTide's open POs, late ones first |
 |---|---|
 | ![Item page for SHR-1620: the numbers-only why, the 26-week chart, every lot](docs/images/item-shr-1620.png) | ![On the way: open PO lines with our date, BlueTide's date, and Set real date](docs/images/on-the-way.png) |
@@ -222,7 +234,7 @@ one system at any moment** (never both):
 
 ## Key assumptions
 Every default, where it came from, and whether Dana confirmed it: [`docs/ASSUMPTIONS.md`](docs/ASSUMPTIONS.md)
-(A01–A59; A27–A45 retired with the cut). The ones that move the numbers most:
+(A01–A65; A27–A45 retired with the cut). The ones that move the numbers most:
 - **Lead times are the upper end of Dana's ranges:** Vietnam 12 weeks (BlueTide says 8), Chile 6, Canada 2, Alaska 4,
   Maine 3, plus a cushion of 2 weeks for imports and 1 week otherwise. Dana confirmed these by email.
 - **A late PO is not counted as coming** until Dana types a real date. Items only a late PO would cover get one

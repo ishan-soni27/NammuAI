@@ -36,7 +36,8 @@ including tiny prompts, no-op prompts and prompts where you made a mistake. Log 
 2. **The app stores only Dana's knowledge and the logs.**
    - Knowledge: `vendor_settings`, `item_settings` (including cases per pallet), `po_eta_overrides`, `handled_flags`,
      `harbor_storage_rows`.
-   - Logs: `uploads`, `upload_files`, `load_runs`, `data_issues`, `audit_log`, `event_log`, `request_log`.
+   - Logs: `uploads`, `upload_files`, `load_runs`, `load_inputs` (each load's files, compressed, a year; ADR-035),
+     `data_issues`, `audit_log`, `event_log`, `request_log`.
 3. **Each upload refreshes BlueTide's data.** Stock, open POs, items, suppliers and customers come from the latest
    upload. Sales lines **accumulate** (merged by order + line; the new file wins; A50).
 4. **"Today" is Boston's calendar date** (ADR-034, superseding "today follows the data"). It's read on the server,
@@ -48,7 +49,9 @@ including tiny prompts, no-op prompts and prompts where you made a mistake. Log 
      that have passed and handled notes whose date has passed are **not counted** (A53–A54, A25).
    - A load describes its own files as of their data date (`rules_for_load`).
    - `AS_OF_DATE` overrides today for the whole server (tests, a fixed demo). `X-As-Of` / `?as_of=` (the header's
-     "View as of") shows a day between the data date and today.
+     "View as of") shows any day from a year back (the oldest kept load) to today. A day before the latest count is
+     a **past day**: rebuilt from the load current then, with Dana's knowledge as it is now. It opens read only, and
+     changes need `X-Past-Edit: confirmed` (the four-box warning; ADR-035).
 5. **The math is deterministic, with no LLM anywhere.** Every number traces back to an uploaded row.
 6. **No order entry, receiving, shipping, stock moves, or adding customers, items or suppliers in the app.** That
    was Phase 6, cut by ADR-032 and archived on the git tag `archive/system-of-record`.
@@ -155,7 +158,10 @@ python3 scripts/profile_data.py
 ## Live-change playbook (BUILD_PROMPT §17)
 | Likely request | Where to change |
 |---|---|
-| "Pretend today is a different day" | A day between the data date and today: the header's **View as of** (this tab only; `X-As-Of`). A day past today, or for the whole server: set `AS_OF_DATE` (Vercel → Settings → Environment Variables, then redeploy; locally `backend/.env`) and remove it afterwards |
+| "Pretend today is a different day" | Any day in the last year: the header's **View as of** (this tab only; `X-As-Of`; a day before the latest count is read only until Edit). A day past today, or for the whole server: set `AS_OF_DATE` (Vercel → Settings → Environment Variables, then redeploy; locally `backend/.env`) and remove it afterwards |
+| "Keep more (or less) history for past days" | `history_keep_days` in `business_rules.py` (each load is about 0.36 MB) |
+| "Change the past-day warning" | `frontend/src/components/PastEditDialog.tsx` (the boxes); the lock is `api/deps.edit_rules` + `lib/editLock.ts` |
+| "Undo a bad upload" | Data page → Undo load #N (`POST /loads/undo`); it puts back the previous load's files as a new load |
 | "Ask for the upload sooner or later" | `stale_data_days` (yellow banner) and `very_stale_data_days` (red) in `business_rules.py` |
 | "Run in another time zone" | `business_timezone` in `business_rules.py` (tests in `tests/unit/test_config.py`) |
 | "Change how stock between the count and today is estimated" | `planning/projection.build_scenario` (`stock_now`) and `engine.py`; the bridge rows in `explain.breakdown`; pinned by `tests/golden/test_reconciliation.py` and `tests/unit/planning/test_real_calendar.py` |
@@ -189,6 +195,9 @@ Each row should be a small, tested change.
   - a "View as of" switch, which keeps the assignment's Nov 16 reviewable.
 
   Ishan also chose to stop counting handled notes whose date has passed (A25). Stale banners show after 7 and 14 days.
+- **Past days and undo (Ishan, 2026-11-29, ADR-035):** a year of loads is kept, so any day in the last year can be
+  viewed after newer uploads. It uses Dana's knowledge as it is now, and opens read only; editing needs four boxes
+  ticked. The last load can be undone.
 - **Dana's reply (2026-11-26, docs/client/dana-replies.md):** every email default was confirmed EXCEPT late POs. They
   are **not counted as coming** until she types a real date (`late_po_assumed_days = None`), and items only a late PO
   would cover must be called out. BUILD_PROMPT §6.6 / §7 still describe the old "+7 days" rule; this overrides it.
