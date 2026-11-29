@@ -1912,3 +1912,25 @@ fixed it.
 - My first test for it would have passed without the fix (the newer load still had seeds). I tightened it and checked
   it fails on the old code.
 **Follow-ups:** none.
+
+## #47 | 2026-11-29 07:04 UTC (logged) | "Is everything committed? What is the error on ItemPage line 216?"
+**Prompt:** Is everything committed? What's the error on ItemPage line 216?
+**Findings (nothing changed in the app):**
+- **Everything I made is committed and pushed** (main = origin/main). The only uncommitted change is
+  `frontend/src/pages/ItemPage.tsx`, which I didn't make.
+- **The file was replaced on disk** (modified 2026-11-29 02:02 local) by an old version: commit eb7f15a's page from
+  before the numbers-only "why" (ADR-033), past-day locks (ADR-035) and the count/estimate wording (ADR-034), with
+  `go` typed after the first import. That looks like an editor tab holding the old file saving over it, with
+  "go" meant for the chat.
+- **`tsc` errors:**
+  - line 11: `Cannot find name 'go'`;
+  - line 216: `Property 'explanation' does not exist on type 'ItemDetail'` (the API sends `breakdown` since
+    ADR-033), and `Parameter 'step' implicitly has an 'any' type`.
+- **Live is unaffected:** Vercel builds from git, and the committed file is correct. Committed as is, it would break
+  the build and bring back the old item page.
+**Decisions made (and by whom):** none. Proposed: restore the committed file (`git restore
+frontend/src/pages/ItemPage.tsx`) after closing or reverting that editor tab, waiting for Ishan's OK because it
+discards a working-tree change.
+**AI mistakes caught or corrected:** my first lookup loop used `$c:frontend`, which zsh read as a modifier.
+Re-ran with `${c}:`.
+**Follow-ups:** Ishan: OK to restore the file.
