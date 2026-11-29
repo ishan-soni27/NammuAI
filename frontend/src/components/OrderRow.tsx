@@ -1,7 +1,7 @@
 /**
  * One item in "What to order" (and in Handled / Fine), as a card in a grid (Ishan, 2026-11-26: "I
  * want the Items in What to Order to be in grid layout"). Closed, it shows the status, the name, one
- * key date, the runway bar and how much to order. Clicking it opens it across the full row with short
+ * key date, the exact stock it can sell, the runway bar and how much to order. Clicking it opens it across the full row with short
  * computed labels (runs out, order by, order at least, when a new order lands, the shortfall, stock
  * on hold, late POs), the one instruction for items only a late PO would cover (ADR-033), Dana's
  * handled note and the buttons. When BlueTide's count is older than the day shown (ADR-034), it
@@ -55,10 +55,13 @@ const SHORT_STATUSES: ItemCard["status"][] = ["OUT_OF_STOCK", "TOO_LATE"];
 function Facts({ card, asOf }: { card: ItemCard; asOf: string }) {
   const uom = card.sell_uom;
   const facts: [ReactNode, ReactNode][] = [];
-  // Both counts when the count is older than the day shown (Ishan's choice 1, ADR-034).
+  // The exact stock first (Ishan 2026-11-29: "I want to also know the exact amount"). Both counts when
+  // the count is older than the day shown (Ishan's choice 1, ADR-034).
   if (card.count_date) {
     facts.push([`At the count (${formatShortDate(card.count_date)})`, qty(card.sellable, uom)]);
     facts.push(["Can sell now (estimated)", qty(card.sellable_now, uom)]);
+  } else {
+    facts.push(["Can sell now", qty(card.sellable, uom)]);
   }
   if (card.status === "OUT_OF_STOCK") {
     facts.push([
@@ -145,6 +148,28 @@ const ACCENT: Record<ItemCard["status"] | "HANDLED", string> = {
   HANDLED: "border-l-grey",
 };
 
+/** The exact stock on the closed card, next to the bar: "Can sell 480 cases" (the count), or, when the
+ * count is older than the day shown, the estimate with the count beside it (ADR-034). */
+function stockLine(card: ItemCard): ReactNode {
+  const uom = card.sell_uom;
+  if (card.count_date) {
+    return (
+      <>
+        Can sell about <span className="font-semibold">{qty(card.sellable_now, uom)}</span> now{" "}
+        <span className="text-fog">
+          ({qty(card.sellable, uom)} at the {formatShortDate(card.count_date)} count)
+        </span>
+      </>
+    );
+  }
+  return (
+    <>
+      Can sell <span className="font-semibold">{qty(card.sellable, uom)}</span>
+      {card.on_hold > 0 && <span className="text-fog"> · {qty(card.on_hold, uom)} on hold</span>}
+    </>
+  );
+}
+
 /** The one line about ordering on the closed card. */
 function orderShort(card: ItemCard): string {
   if (card.order_at_least > 0) return `Order at least ${qty(card.order_at_least, card.sell_uom)}`;
@@ -195,7 +220,8 @@ export function OrderRow({
           </span>
         )}
         <span className="block text-sm text-fog">{keyDate(card, asOf)}</span>
-        <span className="mt-3 block">
+        <span className="mt-1 block text-sm">{stockLine(card)}</span>
+        <span className="mt-2 block">
           <RunwayBar card={card} compact />
         </span>
         <span className="mt-3 flex items-center justify-between gap-2 text-sm">
