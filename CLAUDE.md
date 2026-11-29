@@ -87,7 +87,7 @@ including tiny prompts, no-op prompts and prompts where you made a mistake. Log 
 
 ## Where things are
 ```
-BUILD_PROMPT.md              spec (source of truth, overridden where DECISIONS / this file say so)
+docs/BUILD_PROMPT.md         spec (source of truth, overridden where DECISIONS / this file say so)
 kestrel-bay/                 ORIGINAL client zip, untouched
 docs/client/                 ASSIGNMENT.md, KICKOFF_TRANSCRIPT.md, email-to-dana.md, dana-replies.md
 docs/                        PROMPT_LOG, DECISIONS (ADRs), ASSUMPTIONS, DATA_AUDIT, DATA_LOAD_REPORT, DEMO_SCRIPT, PRIORITIES,

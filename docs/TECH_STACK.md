@@ -162,7 +162,7 @@ Data page → POST /imports → PUT each file into a slot → POST /check (a dry
 | `.gitattributes` | `data/raw/*.csv` and `kestrel-bay/**/*.csv` are `-text`, so git never changes their CRLF line endings. The raw files must stay byte-identical to what Kestrel Bay sent |
 | `README.md` | What the app does, how it works, assumptions, how to run it |
 | `CLAUDE.md` | The short version of the spec: boundaries, invariants, a code map, commands and the live-change playbook. Where it differs from `BUILD_PROMPT.md`, CLAUDE.md wins |
-| `BUILD_PROMPT.md` | The original spec Ishan wrote. Later decisions override it where DECISIONS and CLAUDE.md say so |
+| `docs/BUILD_PROMPT.md` | The original spec Ishan wrote. Later decisions override it where DECISIONS and CLAUDE.md say so |
 
 ### `backend/`
 | File | What it does |

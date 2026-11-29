@@ -215,7 +215,7 @@ Every default, where it came from, and whether Dana confirmed it: [`docs/ASSUMPT
 | **When in doubt, the app picks whatever makes a stockout less likely,** and says so | My rule |
 
 **Versus my rough model from planning:** this is a model Claude and I built in the planning chat (the "answer key" in
-`BUILD_PROMPT.md` §7), not something Nammu provided. `scripts/compare_answer_key.py` (backend virtualenv) prints the
+`docs/BUILD_PROMPT.md` §7), not something Nammu provided. `scripts/compare_answer_key.py` (backend virtualenv) prints the
 two side by side, and the logic was never tuned to it.
 - The stuck list and the "not counted" totals match, and SHR-1620 runs out Dec 14 in both.
 - Other run-out dates move because of two decisions: open orders counted once, and late POs not counted. Counting
@@ -296,7 +296,7 @@ In order (the P1 list in [`docs/PRIORITIES.md`](docs/PRIORITIES.md)):
 - **Claude in claude.ai again, twice as a reviewer:** my scope review after Phase 6 (#34), and a review of the
   finished app against the brief before submitting.
 - **Claude Code** for the build.
-- I wrote and decided the spec ([`BUILD_PROMPT.md`](BUILD_PROMPT.md)). Claude Code implemented it, explained it and
+- I wrote and decided the spec ([`docs/BUILD_PROMPT.md`](docs/BUILD_PROMPT.md)). Claude Code implemented it, explained it and
   flagged problems. Every business rule I decided is recorded with my name in DECISIONS or ASSUMPTIONS.
 
 **Workflow:**
@@ -375,7 +375,7 @@ python3 scripts/compare_answer_key.py         # the engine next to my rough mode
 ## Where things are
 | | |
 |---|---|
-| [`BUILD_PROMPT.md`](BUILD_PROMPT.md) | The original spec (later decisions override it where DECISIONS and CLAUDE.md say so) |
+| [`docs/BUILD_PROMPT.md`](docs/BUILD_PROMPT.md) | The original spec (later decisions override it where DECISIONS and CLAUDE.md say so) |
 | [`CLAUDE.md`](CLAUDE.md) | The short version: boundaries, invariants, code map, live-change playbook |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | ADR-001 to ADR-037 |
 | [`docs/ASSUMPTIONS.md`](docs/ASSUMPTIONS.md) | Every default and its status |
