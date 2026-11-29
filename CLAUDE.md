@@ -156,7 +156,7 @@ python3 scripts/profile_data.py
   website, which falls back to index.html for deep links. Same domain (https://nammu-ai.vercel.app), so no CORS and
   no API-URL variable.
 - Project settings: Root Directory = repo root (empty). Env vars: `DATABASE_URL` = Supabase **transaction pooler**
-  (port 6543), `APP_ENV=production`. **No `AS_OF_DATE`** (it would freeze "today"). Vite only exposes `VITE_*` vars to
+  (port 6543), `APP_ENV=production`. **No `AS_OF_DATE`** (it pins the default day and the calendar; it's for tests). Vite only exposes `VITE_*` vars to
   the browser, so the DB URL never reaches the bundle.
 - `vercel.json` also pins region iad1 (next to Supabase us-east-1) and a daily cron on /api/v1/health so Supabase never
   pauses.

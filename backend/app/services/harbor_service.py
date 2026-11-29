@@ -6,8 +6,8 @@ a part pallet charged whole; A47) at the rate in business_rules (Dana: $30 per p
 She can add any line, or a what-if amount, to her own table (harbor_storage_rows), which keeps
 each row exactly as worked out and downloads as a CSV.
 
-The stock is the plan's own merged lots (BlueTide's count plus her receipts and moves), so a
-move out of Harbor on the Shipments page lowers the cost here at once.
+The stock is the plan's own lots: what's at Harbor in the BlueTide count behind the day shown. Stock
+moves are recorded in BlueTide (ADR-032), so a move out of Harbor shows here after the next upload.
 """
 
 from __future__ import annotations

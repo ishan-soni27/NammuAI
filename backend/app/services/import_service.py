@@ -294,7 +294,7 @@ def _check_bluetide(db: Session, up: m.Upload) -> dict[str, Any]:
     assert texts is not None
     # The loader describes these files as of their own data date (the day after their count): expiry,
     # stale PO dates and dormant items as the files show them. The app then judges deadlines against
-    # Boston's calendar date (ADR-034).
+    # the day shown: the new data date by default (ADR-037), Boston's date under "See today" (ADR-034).
     rules = rules_for_load(snapshot_date_of(raw))
     result = build_dataset(raw, load_reference_from_texts(texts), rules)
     d = result.dataset

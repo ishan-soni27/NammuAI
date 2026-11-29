@@ -20,7 +20,7 @@ The working copy of BUILD_PROMPT §11 (P0 / P1 / P2), kept up to date as Ishan a
 | 9 | Ship it: live deploy, loader, tests, README, DECISIONS, ASSUMPTIONS, DEMO_SCRIPT | 1–7 | Done; updated for ADR-032 |
 | 10 | ~~Log POs and track them to received~~ (Phase 6.1) | 6.1 | **Cut, archived on `archive/system-of-record`** (ADR-032): BlueTide stays the record; POs come in with each upload, and the **On the way** page shows them (read only, plus "Set real date") |
 | 11 | ~~Log outgoing shipments and stock moves~~ (Phase 6.2) | 6.2 | **Cut, archived on `archive/system-of-record`** (ADR-032) |
-| 12 | **Weekly upload from the website**: BlueTide's files only (Dana's own templates cut, ADR-032); check, then load; "today" follows the data; sales history accumulates; raw rows kept for 8 loads | 6.3, cut step 3 | Done (ADR-029 narrowed by ADR-032); live |
+| 12 | **Weekly upload from the website**: BlueTide's files only (Dana's own templates cut, ADR-032); check, then load; the app opens on the newest count's day (ADR-037); sales history accumulates; raw rows kept for 8 loads | 6.3, cut step 3 | Done (ADR-029 narrowed by ADR-032); live |
 | 13 | **Download to Excel (CSV)**: order list, stuck list, open PO lines, data notes, Harbor table | 6.4 | Done (ADR-030); live |
 
 ## P1: after P0, in this order

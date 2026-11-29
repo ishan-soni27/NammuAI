@@ -2,8 +2,8 @@
 
 Purpose
     One typed place for everything that differs between a laptop, Vercel and the test
-    suite: the database URL, CORS origins, log level and an optional override of the business
-    "today" (AS_OF_DATE). Values come from environment variables or `backend/.env`.
+    suite: the database URL, CORS origins, log level and an optional pin of the business date
+    (AS_OF_DATE). Values come from environment variables or `backend/.env`.
 
 How it fits
     `get_settings()` is cached and used by `main.py`, `db/session.py`, the loader CLI and
@@ -12,10 +12,10 @@ How it fits
     business works*.
 
 Key decisions
-    - "Today" is Boston's calendar date (ADR-034, config/clock.py). AS_OF_DATE is only an
-      explicit override, for tests and a fixed demo; blank or unset = the real calendar. Code
-      must never call `date.today()` for business logic (invariant #1): the clock is read in
-      config/clock.py only.
+    - The app opens on the day after the latest BlueTide count (ADR-037); "See today" uses
+      Boston's calendar date (ADR-034, config/clock.py). AS_OF_DATE pins both, for tests and a
+      fixed demo; blank or unset = the data's day and the real calendar. Code must never call
+      `date.today()` for business logic (invariant #1): the clock is read in config/clock.py only.
     - Supabase hands out `postgresql://` URLs. SQLAlchemy needs `postgresql+psycopg://` to
       pick the psycopg 3 driver, so we normalize it here rather than make Ishan edit the
       string by hand (a classic "works locally, broken in production" trap).
@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     # db = "not_configured", so a missing secret is visible instead of a crash loop.
     database_url: str = ""
 
-    # Override of the business "today" (blank = follow the data). See module docstring.
+    # Pins the default day and the calendar (blank: the latest count's day, and Boston's date). See above.
     as_of_date: date | None = None
 
     # Comma-separated in the environment, e.g. "https://kestrel.vercel.app,http://localhost:5173".
@@ -73,8 +73,9 @@ class Settings(BaseSettings):
 
     @field_validator("as_of_date", mode="before")
     @classmethod
-    def _blank_means_follow_the_data(cls, value: object) -> object:
-        """AS_OF_DATE= (blank) is the same as not set: "today" follows the latest load."""
+    def _blank_means_not_pinned(cls, value: object) -> object:
+        """AS_OF_DATE= (blank) is the same as not set: the app opens on the latest load's data date, and
+        "See today" reads Boston's calendar date (ADR-037)."""
         return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("database_url")
