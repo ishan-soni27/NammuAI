@@ -1714,3 +1714,36 @@ the day after the latest count.
 - My retry used `timeout`, which macOS doesn't have.
 - The check was still pinned to Nov 27 while Boston had moved to Nov 28. Re-ran with Nov 28.
 **Follow-ups:** none.
+
+## #42 | 2026-11-29 00:07 UTC | "I want to be able to check the views and analysis of past history ... random CSV ... delete ... wrong file type ... size limit?"
+**Prompt (simplified):**
+- Ishan wants to view past days even after new uploads (none are planned, but it shouldn't be a problem).
+- Questions: what happens with a random CSV, and can it be deleted or removed? A wrong file type? Is there a size limit?
+**What changed:** nothing yet; this is a plan, waiting for "go". The answers below were checked against the code with
+a throwaway test (deleted after it ran):
+- a random CSV is refused at upload (422, it lacks BlueTide's columns) and nothing is stored;
+- .xlsx, .pdf and UTF-16 files are refused ("isn't a text CSV file");
+- the right file renamed .txt is accepted;
+- a 4.5 MB file is refused (413, our limit is 4.4 MB per file, under Vercel's 4.5 MB request cap);
+- Start over discards an upload.
+
+Also confirmed:
+- the real files contain one non-ASCII character (the í in "Austral Frío"), so re-saving a file in Excel as plain "CSV"
+  would get it refused;
+- one load's seven files gzip to 0.30 MB (2.03 MB raw), about 16 MB a year.
+**Gaps found:**
+1. Past days before the latest count can't be viewed.
+2. A load can't be undone. A wrong but valid sales file would stay in the accumulated history. If a wrong file's count
+   is later, the right files are then blocked as "older".
+3. Error messages name BlueTide's file instead of the uploaded one ("bluetide_inventory_on_hand.csv doesn't look
+   like…" for budget.csv).
+4. A file over 4.5 MB is rejected by Vercel before the API, so Dana would see a generic "(413)" error.
+5. A discarded upload's bytes stay stored until retention clears them.
+6. Excel's plain-CSV encoding (Windows-1252) is refused.
+**Decisions made (and by whom):** none yet. The plan asks Ishan about the knowledge used for past views, how far back,
+and read-only past views.
+**AI mistakes caught or corrected:**
+- My first probe filtered its own output with a grep that hid two results.
+- The Windows-1252 probe never changed the file, because the item descriptions are upper case. I confirmed it with a
+  direct decode instead.
+**Follow-ups:** Ishan's "go" (with answers) on the plan.
