@@ -1,6 +1,6 @@
 # CLAUDE.md: Kestrel Bay ordering app
 
-**Full context lives in `BUILD_PROMPT.md`. Read it at the start of every session.** This file is the short version,
+**Full context lives in `docs/BUILD_PROMPT.md`. Read it at the start of every session.** This file is the short version,
 and where they differ this file and `docs/DECISIONS.md` win (later decisions by Ishan).
 
 ## Project
