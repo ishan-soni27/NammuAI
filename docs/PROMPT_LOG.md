@@ -2146,3 +2146,75 @@ These still say 2026-11-26:
 "Upload this week's files" shows only after `stale_after_days` (so that setting keeps its meaning).
 **AI mistakes caught or corrected:** none.
 **Follow-ups:** Ishan's "go".
+
+## #56 | 2026-11-29 09:05 UTC (logged) | "go, with four adjustments ... Upload link: keep your plan. Show it only after stale_after_days."
+**Prompt:** Go on #55's plan, with four adjustments:
+1. `server_today()` still returns `AS_OF_DATE` when it's set, so no test reads the real clock;
+2. `config/` stays free of database access: `default_day()` takes the latest data date as an argument;
+3. the local run uses the real clock with `AS_OF_DATE` unset, and no code path fakes a date outside tests;
+4. paste SHR-1620's exact text, card and Why table, in the summary.
+
+The upload link in the today strip shows only after `stale_after_days`.
+
+**What changed (commits f83851e, 4ae9f80, da3a08e, d7561da, 317c83b, 8f28e14, db7528e; no migration):**
+- **Part 1, the default day (ADR-037):**
+  - `business_rules.default_day(latest_data_date)`: `AS_OF_DATE` if set, else the latest data date, else Boston's
+    date. `api/deps.request_rules` uses it only when no day is named. The range check, `edit_rules` and the past-day
+    lock are unchanged.
+  - `server_today()` is unchanged when `AS_OF_DATE` is set. It now calls `clock.business_today` through the module,
+    so tests can patch `config.clock.business_today`.
+  - Health: `as_of` = the default day; adds `calendar_today` and `calendar_days_since_count`.
+  - Header: "See today (date)", hidden when today is the default day or already shown. One today strip ("Showing
+    today, …: N days after BlueTide's latest count. Stock since then is estimated."), yellow, red after 14 days, the
+    upload link after 7, and Back to latest count. The default view shows no strip. Every "Back to today" is now "Back
+    to latest count". View as of runs a year back through `calendar_today`.
+  - Tests: `tests/api/test_default_day.py` (7 tests, `AS_OF_DATE` unset, the clock patched to Dec 5), plus a
+    `default_day` unit test whose clock raises if read while `AS_OF_DATE` is set.
+  - Docs: ADR-037 (plus its index entry, a status note and a marker on ADR-034), CLAUDE.md boundary 4 and its Project
+    paragraph, A52–A53.
+- **Part 2:** the card says "0 cases (nothing more needed)" (Out of stock or Too late with 0). The Why row's detail is
+  Ishan's wording; the value stays 0, and the CSV is unchanged. Pinned in `test_breakdown.py`.
+- **Part 3, README:**
+  - new callout; the View as of step removed; "Beyond the brief";
+  - "What I cut" in 3 sentences; the roadmap section and its sentence deleted;
+  - "Versus my rough model from planning" in 4 bullets;
+  - three subsections moved to `docs/WEEKLY_LOOP.md` (updated for ADR-037);
+  - ADR-001 to ADR-037, a WEEKLY_LOOP row, the AS_OF_DATE deploy note.
+- **Part 4:** stale wording fixed in `.env.example`, `settings.py` (validator renamed `_blank_means_not_pinned`),
+  `harbor_service`, `exports`, `viewDate`, `AppHeader`, `clock.py`, `import_service`, A42, A62, PRIORITIES #12 and the
+  CLAUDE.md deploy note. After the grep, the only hits left are correct current descriptions and historical ADR text.
+- **Part 5, DEMO_SCRIPT:** health shows `as_of` 2026-11-16; no View as of step; "See today: where things stand on the
+  real date" replaces 6:00–7:00. Every Nov 16 number is unchanged.
+- **Part 6:** the four README screenshots were retaken, because each one's header had the old "Back to today" strip.
+
+**Impact:**
+- **Tests:** 370 pass (362 before; 8 new). ruff, build, lint and format are clean, and the raw files are unchanged.
+- **Local run:** a throwaway one-load SQLite, `AS_OF_DATE` unset, the real clock (Sun Nov 29).
+  - Health: `as_of` 2026-11-16, `calendar_today` 2026-11-29, 14 days since the count.
+  - The default Monday screen: 3 Too late, 1 Overdue, 5 Order this week, 5 Order soon, 16 Fine, $108,799, with no
+    strip. These match DEMO_SCRIPT.
+  - See today: 2 Out of stock, 5 Too late, 7 Overdue, 3 this week, 6 soon, 7 Fine. The strip is yellow with the upload
+    link, and Back to latest count returns to Nov 16 with no strip.
+  - Phone width: no horizontal scroll.
+- **Not pushed** (Ishan's STOP).
+
+**Decisions made (and by whom):**
+- **Ishan:** ADR-037 and all six parts; the four adjustments; the upload link after `stale_after_days`.
+- **Claude:**
+  - See today is hidden while today is already shown;
+  - a day between the count and today, picked in View as of, keeps a "Viewing as of" strip;
+  - the red today strip adds "After two weeks the estimate can be well off" (carried over from the old banner);
+  - README counts brought up to date (T01–T32, A01–A68);
+  - CLAUDE.md and PRIORITIES now point to ADR-032's "Revisit when" instead of the deleted roadmap;
+  - the screenshots were taken from the local preview, because live doesn't have ADR-037 yet.
+
+**AI mistakes caught or corrected:**
+- Two lines over ruff's 110-character limit and one unformatted test file, all caught by ruff before the commit.
+- A chained command ran `npx tsc` in `backend/`, which has no TypeScript, so npx fetched an unrelated `tsc` package into
+  its cache. No project file changed; `npm run typecheck` was run in `frontend/` instead.
+- A42 still said the "after today" upload blocker was gone. It had been stale since ADR-034, and is fixed now.
+
+**Follow-ups:**
+- Ishan's "push", then read-only checks on live: health `as_of` 2026-11-16, and Monday's counts.
+- The "no shortage end date" branch of the new Why text is defensive: every 0 / Too late item has one. It has no test
+  of its own.
