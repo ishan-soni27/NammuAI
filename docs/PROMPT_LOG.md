@@ -2334,3 +2334,18 @@ the commit.
 **Decisions made (and by whom):** Ishan: push.
 **AI mistakes caught or corrected:** none.
 **Follow-ups:** none.
+
+## #61 | 2026-11-29 09:28 UTC (logged) | "Create a separate file called my-experience.md in the main folder and add this [pasted write-up]"
+**Prompt:** Add Ishan's write-up, as given, as `my-experience.md` in the repo root. It covers what he built and why,
+the key assumptions, what's out of scope, what he'd do next, and how he used AI.
+**What changed (one commit; not pushed):** `my-experience.md`, Ishan's text verbatim.
+**Impact:**
+- Docs only. The five links resolve from the root.
+- Its numbers match the code and docs: 3 / 1 / 5 / 5 and $108,799 on Nov 16; SHR-1620 runs out Dec 14, and its
+  600-case PO lands Jan 25 (BlueTide says Dec 28); Harbor long over 12 weeks and overstock over 26
+  (`business_rules.py`); stopped selling after 60 days; an 8-week selling rate; $30 a pallet a month.
+  Chile's 6 weeks is from the call, with BlueTide's lead time blank (`vendor_settings_seed.csv`). No stockouts other
+  than SHR-1620 (`stockout_periods.csv`).
+**Decisions made (and by whom):** Ishan: the text and the file's place. Claude: none (added verbatim).
+**AI mistakes caught or corrected:** none.
+**Follow-ups:** push when Ishan says so.
