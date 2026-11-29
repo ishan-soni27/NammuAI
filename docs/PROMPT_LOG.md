@@ -2040,3 +2040,27 @@ These still say 2026-11-26:
   it before that file was written, and I re-ran the rest.
 - My first run of the live script forgot the backend import path.
 **Follow-ups:** none.
+
+## #53 | 2026-11-29 07:30 UTC (logged) | "clear the things like the Smoke Test ... Activity should only represent imports and exports and other changes. Keep what we cleaned up ... make 'what we cleaned up' dynamic ... build a checker ... as a second check"
+**Prompt (simplified):**
+- Remove test and code noise from Activity, which should show only imports, exports (downloads) and real changes.
+- Keep "what we cleaned up".
+- Make the cleaning handle new kinds of problems in future uploads (for example, duplicate rows).
+- Add an internal checker that re-checks the cleaned data, as a second check.
+**What changed:** nothing yet; a plan is posted, waiting for "go" (it deletes live log rows).
+**Findings:**
+- **Live Activity:** 113 change rows, about 97 of them from my tests (actors "Claude (live click-through)",
+  "(live smoke test)", "(final smoke test)", "(smoke test)"); 22 loader events; loads #1–#11, of which #1 and #3
+  failed and #4–#10 are undone setup duplicates or undo copies.
+- **Probe:** modified copies of the real files, in memory, through the real loader. These are **not caught today**:
+  - a lot row repeated in the latest night (stock doubled, no note), or repeated with a different quantity;
+  - a sales line repeated, or the same order and line with a different quantity (demand doubled);
+  - the same PO line with a different quantity (T24 only catches exact copies);
+  - a customer or supplier listed twice (kept twice, so the database save likely fails).
+
+  Unknown items and customers are already handled with notes.
+- "What we cleaned up" is already built from the latest load's notes, so a new rule's notes appear there
+  automatically.
+**Decisions made (and by whom):** none yet; four questions are in the plan.
+**AI mistakes caught or corrected:** none. Note: my live smoke tests are the main source of the Activity noise.
+**Follow-ups:** Ishan's "go" and answers.
