@@ -11,20 +11,51 @@ POST /client-events         the website reports its own errors here (source "web
 
 from __future__ import annotations
 
+from datetime import date
+from typing import Any
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import request_rules
 from app.api.v1 import schemas as s
-from app.config.business_rules import BusinessRules
+from app.config.business_rules import BusinessRules, rules_for_load
 from app.db import models as m
 from app.db.session import get_db
+from app.loader import history
+from app.loader.pipeline import build_dataset
+from app.loader.reference import load_reference_from_texts
 from app.loader.report import TRAP_TITLES
 from app.services.audit import record_event
 from app.services.planning_inputs import latest_load
 
 router = APIRouter(tags=["Data notes, activity and settings"])
+
+
+# load run id -> its second check, for loads made before the check was stored with each load (ADR-036)
+_checks_cache: dict[int, list[dict[str, Any]]] = {}
+
+
+def _checks_for(db: Session, run_id: int) -> list[dict[str, Any]]:
+    """The second check on a load: stored with it, or (older loads) run once on the files it used."""
+    run = db.get(m.LoadRun, run_id)
+    stored = (run.summary or {}).get("checks") if run else None
+    if stored:
+        return list(stored)
+    if run_id not in _checks_cache:
+        files = history.files_of_run(db, run_id, run.files if run else None)
+        snapshot = (run.summary or {}).get("snapshot_date") if run else None
+        texts = (run.reference if run else None) or db.scalars(
+            select(m.LoadRun.reference).where(m.LoadRun.reference.is_not(None)).order_by(m.LoadRun.id.desc())
+        ).first()
+        if files is None or not snapshot or not texts:
+            return []
+        result = build_dataset(
+            files, load_reference_from_texts(texts), rules_for_load(date.fromisoformat(snapshot))
+        )
+        _checks_cache[run_id] = [c.as_dict() for c in result.checks]
+    return _checks_cache[run_id]
 
 
 @router.get("/data-issues/summary", response_model=s.DataIssueSummaryOut)
@@ -58,7 +89,12 @@ def data_issue_summary(db: Session = Depends(get_db)) -> s.DataIssueSummaryOut:
         )
         for trap_id, rules in sorted(traps.items(), key=lambda kv: kv[0] or "zz")
     ]
-    return s.DataIssueSummaryOut(load_run_id=run_id, total=sum(t.count for t in by_trap), by_trap=by_trap)
+    return s.DataIssueSummaryOut(
+        load_run_id=run_id,
+        total=sum(t.count for t in by_trap),
+        by_trap=by_trap,
+        checks=[s.CheckOut(**c) for c in _checks_for(db, run_id)],
+    )
 
 
 @router.get("/data-issues", response_model=s.DataIssuePage)
@@ -117,7 +153,78 @@ def list_data_issues(
 @router.get("/audit-log", response_model=list[s.AuditOut])
 def audit_log(limit: int = Query(100, ge=1, le=1000), db: Session = Depends(get_db)) -> list[s.AuditOut]:
     rows = db.scalars(select(m.AuditLog).order_by(m.AuditLog.id.desc()).limit(limit)).all()
-    return [s.AuditOut.model_validate(r, from_attributes=True) for r in rows]
+    # Changes made while viewing a past day (ADR-035) carry the day viewed, from the event written with them.
+    ids = {r.request_id for r in rows if r.request_id}
+    viewed = (
+        {
+            e.request_id: (e.details or {}).get("viewed_as_of")
+            for e in db.scalars(
+                select(m.EventLog).where(m.EventLog.event == "past_day_edit", m.EventLog.request_id.in_(ids))
+            ).all()
+        }
+        if ids
+        else {}
+    )
+    out = []
+    for r in rows:
+        row = s.AuditOut.model_validate(r, from_attributes=True)
+        row.viewed_as_of = viewed.get(r.request_id) if r.request_id else None
+        out.append(row)
+    return out
+
+
+@router.get("/activity/imports", response_model=list[s.ImportActivityOut])
+def import_activity(db: Session = Depends(get_db)) -> list[s.ImportActivityOut]:
+    """Every import in plain words (ADR-036): uploads from the website, and loads from the laptop. A load that
+    an undo put back is part of the undo, not a separate import; the undone load says who undid it."""
+    runs = {r.id: r for r in db.scalars(select(m.LoadRun)).all()}
+    out: list[s.ImportActivityOut] = []
+    uploaded_runs: set[int] = set()
+    for up in db.scalars(select(m.Upload).order_by(m.Upload.id.desc())).all():
+        run = runs.get(up.load_run_id) if up.load_run_id else None
+        if run is not None:
+            uploaded_runs.add(run.id)
+        result = {"loaded": "loaded", "undone": "undone", "discarded": "discarded", "failed": "failed"}.get(
+            up.status, "in_progress"
+        )
+        snapshot = ((up.report or {}).get("snapshot_date")) or (
+            (run.summary or {}).get("snapshot_date") if run else None
+        )
+        out.append(
+            s.ImportActivityOut(
+                when=up.updated_at or up.created_at,
+                who=up.created_by,
+                how="upload",
+                count_date=snapshot,
+                files=[
+                    f.file_name
+                    for f in db.scalars(select(m.UploadFile).where(m.UploadFile.upload_id == up.id))
+                ],
+                result=result,
+                undone_by=run.undone_by if run else None,
+                undone_at=run.undone_at if run else None,
+                load_run_id=run.id if run else None,
+            )
+        )
+    for run in runs.values():
+        if run.id in uploaded_runs or run.restored_from_run_id is not None or run.status == "running":
+            continue
+        out.append(
+            s.ImportActivityOut(
+                when=run.finished_at or run.started_at,
+                who="the laptop loader",
+                how="laptop",
+                count_date=(run.summary or {}).get("snapshot_date"),
+                files=[f.get("name", "") for f in run.files or []],
+                result={"succeeded": "loaded", "undone": "undone", "failed": "failed"}.get(
+                    run.status, "failed"
+                ),
+                undone_by=run.undone_by,
+                undone_at=run.undone_at,
+                load_run_id=run.id,
+            )
+        )
+    return sorted(out, key=lambda x: x.when, reverse=True)
 
 
 @router.get("/events", response_model=list[s.EventOut])

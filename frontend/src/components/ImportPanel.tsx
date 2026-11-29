@@ -10,12 +10,14 @@ import type { Import, ImportReport } from "../api/types";
 import { formatShortDate } from "../lib/dates";
 import { countAge } from "../lib/format";
 import { primaryButton, quietButton, secondaryButton } from "../lib/ui";
+import { SecondCheck } from "./SecondCheck";
 
 const n = (value: number) => value.toLocaleString("en-US");
 
 function Report({ report }: { report: ImportReport }) {
   return (
     <div className="space-y-3">
+      {report.checks && <SecondCheck checks={report.checks} what="these files" />}
       {report.blockers.length > 0 && (
         <div className="rounded-md bg-red-tint px-3 py-2 text-sm text-red">
           <p className="font-semibold">This can't be loaded yet:</p>

@@ -317,3 +317,47 @@ def test_undo_to_a_load_stored_without_seeds_uses_the_newest_seeds(
     r = api.post(f"{V}/loads/undo", json={"load_run_id": second})
     assert r.status_code == 200, r.text
     assert api.get(f"{V}/health").json()["snapshot_date"] == "2026-11-15"
+
+
+# ---- The second check (ADR-036) --------------------------------------------------------------------
+
+
+def test_the_data_page_shows_the_second_check_on_the_latest_load(api: TestClient) -> None:
+    checks = api.get(f"{V}/data-issues/summary").json()["checks"]
+    assert [c["key"] for c in checks] == [
+        "unique",
+        "references",
+        "one_night",
+        "sane_values",
+        "accounted",
+        "recount",
+    ]
+    assert all(c["passed"] for c in checks)
+
+
+def test_an_upload_the_second_check_fails_cannot_be_loaded(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.loader import pipeline
+    from app.loader.check import Check
+
+    def failing(*_args: object) -> tuple[Check, ...]:
+        return (
+            Check(
+                "recount",
+                "Stock per item matches a recount of the raw file",
+                True,
+                1,
+                ("SHR-1620: 480 vs 481",),
+            ),
+        )
+
+    monkeypatch.setattr(pipeline, "second_check", failing)
+    upload = _start(api)
+    _put(api, upload, "items", (RAW / RAW_FILES["items"]).read_bytes(), "items.csv")
+    checked = api.post(f"{V}/imports/{upload}/check").json()
+    assert checked["confirm_code"] is None
+    assert any(
+        b.startswith("Second check failed: stock per item matches") for b in checked["report"]["blockers"]
+    )
+    assert checked["report"]["checks"][0]["passed"] is False

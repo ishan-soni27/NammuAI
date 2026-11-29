@@ -52,11 +52,13 @@ def record_change(
     entity_id: str,
     before: dict[str, Any] | None,
     after: dict[str, Any] | None,
+    actor: str | None = None,
 ) -> None:
-    """Add an audit row to the caller's session. The caller commits (same transaction)."""
+    """Add an audit row to the caller's session. The caller commits (same transaction). `actor` overrides
+    the request's X-Actor (a download link can't send headers, so it names the person in the URL)."""
     session.add(
         AuditLog(
-            actor=current_actor(),
+            actor=(actor or "").strip()[:100] or current_actor(),
             action=action,
             entity_type=entity_type,
             entity_id=entity_id,

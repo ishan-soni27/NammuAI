@@ -7,11 +7,12 @@
  * Fed by: GET /imports, /data-issues, /loads/undo. Writes: /imports, /loads/undo.
  */
 import { useState } from "react";
-import { useImports, useStartImport } from "../api/queries";
+import { useDataIssueSummary, useImports, useStartImport } from "../api/queries";
 import type { Import } from "../api/types";
 import { Disclosure } from "../components/Disclosure";
 import { ImportPanel } from "../components/ImportPanel";
 import { QueryState } from "../components/QueryState";
+import { SecondCheck } from "../components/SecondCheck";
 import { UndoLoad } from "../components/UndoLoad";
 import { formatTimestamp } from "../lib/dates";
 import { useEditLock } from "../lib/editLock";
@@ -27,6 +28,18 @@ const STATUS: Record<Import["status"], string> = {
   discarded: "Discarded",
   undone: "Loaded, then undone",
 };
+
+/** The second check on the data in use now (ADR-036). */
+function LatestCheck() {
+  const summary = useDataIssueSummary();
+  const checks = summary.data?.checks ?? [];
+  if (checks.length === 0) return null;
+  return (
+    <section aria-label="Second check" className="rounded-lg border border-rope bg-hull px-5 py-4">
+      <SecondCheck checks={checks} what="the data in use" />
+    </section>
+  );
+}
 
 export function DataPage() {
   const start = useStartImport();
@@ -128,6 +141,8 @@ export function DataPage() {
           }
         </QueryState>
       </section>
+
+      <LatestCheck />
 
       <Disclosure title="What we cleaned up and why (every change the loader made to BlueTide's files)">
         <DataNotesPage embedded />

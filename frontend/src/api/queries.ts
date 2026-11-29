@@ -20,6 +20,7 @@ import type {
   DataIssueSummary,
   EventEntry,
   HandledNote,
+  ImportActivity,
   ItemCard,
   ItemDetail,
   ItemSettings,
@@ -93,13 +94,19 @@ export const useDataIssues = (trapId: string, offset: number, enabled: boolean) 
 export const useAuditLog = () =>
   useQuery({
     queryKey: keys.audit,
-    queryFn: ({ signal }) => apiGet<AuditEntry[]>("/audit-log?limit=100", signal),
+    queryFn: ({ signal }) => apiGet<AuditEntry[]>("/audit-log?limit=500", signal),
   });
 
 export const useEvents = () =>
   useQuery({
     queryKey: keys.events,
     queryFn: ({ signal }) => apiGet<EventEntry[]>("/events?limit=100", signal),
+  });
+
+export const useImportActivity = () =>
+  useQuery({
+    queryKey: ["import-activity"],
+    queryFn: ({ signal }) => apiGet<ImportActivity[]>("/activity/imports", signal),
   });
 
 export const useLoadRuns = () =>
@@ -144,6 +151,7 @@ function refreshAfterEdit(client: QueryClient) {
     keys.harbor,
     ["undo-preview"],
     ["health"],
+    ["import-activity"],
   ];
   for (const key of all) {
     void client.invalidateQueries({ queryKey: key });

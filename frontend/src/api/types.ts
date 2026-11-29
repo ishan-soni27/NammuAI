@@ -336,6 +336,8 @@ export interface DataIssueSummary {
   load_run_id: number | null;
   total: number;
   by_trap: IssueTrap[];
+  /** The second check on the latest load (ADR-036). */
+  checks?: CheckResult[];
 }
 
 export interface DataIssue {
@@ -371,6 +373,31 @@ export interface AuditEntry {
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
   request_id: string | null;
+  /** Made while viewing this past day, with editing turned on (ADR-035). */
+  viewed_as_of?: string | null;
+}
+
+/** GET /activity/imports: an upload from the website or a load from the laptop (ADR-036). */
+export interface ImportActivity {
+  when: string;
+  who: string;
+  how: "upload" | "laptop";
+  count_date: string | null;
+  files: string[];
+  result: "loaded" | "undone" | "discarded" | "failed" | "in_progress";
+  undone_by: string | null;
+  undone_at: string | null;
+  load_run_id: number | null;
+}
+
+/** One part of the second check on the cleaned data (ADR-036). */
+export interface CheckResult {
+  key: string;
+  title: string;
+  blocks: boolean;
+  passed: boolean;
+  problems: number;
+  examples: string[];
 }
 
 export interface EventEntry {
@@ -504,6 +531,8 @@ export interface ImportReport {
     months_of_history: number;
   };
   notes?: { total: number; by_problem: { trap_id: string; title: string; count: number }[] };
+  /** The second check on these files once cleaned (ADR-036). */
+  checks?: CheckResult[];
   loaded?: Record<string, unknown>;
 }
 

@@ -505,10 +505,22 @@ class IssueTrapOut(BaseModel):
     rules: list[IssueRuleOut]
 
 
+class CheckOut(BaseModel):
+    """One part of the second check on the cleaned data (loader/check.py, ADR-036)."""
+
+    key: str
+    title: str
+    blocks: bool = Field(description="A failure stops the load (warnings don't).")
+    passed: bool
+    problems: int
+    examples: list[str]
+
+
 class DataIssueSummaryOut(BaseModel):
     load_run_id: int | None
     total: int
     by_trap: list[IssueTrapOut]
+    checks: list[CheckOut] = Field(default_factory=list, description="The second check on the latest load.")
 
 
 class DataIssueOut(BaseModel):
@@ -547,6 +559,23 @@ class AuditOut(BaseModel):
     before: dict[str, Any] | None
     after: dict[str, Any] | None
     request_id: str | None
+    viewed_as_of: str | None = Field(
+        default=None, description="Made while viewing this past day, with editing turned on (ADR-035)."
+    )
+
+
+class ImportActivityOut(BaseModel):
+    """One import on the Activity page (ADR-036): an upload from the website or a load from the laptop."""
+
+    when: datetime
+    who: str
+    how: Literal["upload", "laptop"]
+    count_date: date | None = Field(description="BlueTide's stock count in the files.")
+    files: list[str]
+    result: Literal["loaded", "undone", "discarded", "failed", "in_progress"]
+    undone_by: str | None = None
+    undone_at: datetime | None = None
+    load_run_id: int | None = None
 
 
 class EventOut(BaseModel):

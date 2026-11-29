@@ -3,8 +3,11 @@
  * The server names the file (kestrel-bay-<list>-<date>.csv) and writes it so Excel opens it
  * cleanly: dates as 2026-11-16, numbers without units (the unit is its own column), her words.
  * While "view as of" shows an earlier day, the link adds ?as_of= so the file matches the screen.
+ * It also adds ?by=<name>: a plain link can't send the X-Actor header, and every download is recorded on
+ * the Activity page (ADR-036).
  */
 import { API_BASE_URL } from "../api/client";
+import { getActor } from "../lib/actor";
 import { useViewDate } from "../lib/viewDate";
 
 export type ExportList =
@@ -21,7 +24,9 @@ export function DownloadLink({
   label?: string;
 }) {
   const viewDate = useViewDate();
-  const query = viewDate ? `?as_of=${encodeURIComponent(viewDate)}` : "";
+  const params = new URLSearchParams({ by: getActor() });
+  if (viewDate) params.set("as_of", viewDate);
+  const query = `?${params.toString()}`;
   return (
     <a
       href={`${API_BASE_URL}/exports/${list}.csv${query}`}
