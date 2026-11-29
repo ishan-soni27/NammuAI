@@ -2349,3 +2349,24 @@ the key assumptions, what's out of scope, what he'd do next, and how he used AI.
 **Decisions made (and by whom):** Ishan: the text and the file's place. Claude: none (added verbatim).
 **AI mistakes caught or corrected:** none.
 **Follow-ups:** push when Ishan says so.
+
+## #62 | 2026-11-29 09:52 UTC (logged) | "Reorder docs/PRIORITIES.md to match the README: passcode first, header age hint last."
+**Prompt:** Put `docs/PRIORITIES.md`'s P1 list in the README's "What I'd do next" order.
+**Found first:** Ishan's own commits since #61 (`d39e2cd` updated readme, `1bc6a31` moved `BUILD_PROMPT.md` into
+`docs/` and removed `my-experience.md`, `2fe2be1` fixed the links). Taken as the current state. The README's list
+is now seven items, passcode first and the header age hint last.
+**What changed (one commit; not pushed):**
+- **P1 order:**
+  - #1 (Harbor, done) and #2 (CSV, done) keep their numbers, because the code, tests, CLAUDE.md and ADR-031 cite
+    "P1 #1" for the Harbor calculator;
+  - #3–#9 now follow the README: passcode, QA-hold switch, expiring before it sells, stockout detector, order
+    rounding, Easter Lent with editable thresholds (one row, as in the README), and the header age hint (new,
+    ADR-037's tradeoff);
+  - a line above the table says so.
+- **Code pointer:** `planning/seasonality.py`'s "P1 #7" (Easter Lent) is now "P1 #8". `business_rules.py`'s
+  "P1 item 8" (editable thresholds) stays right. The P1 numbers inside ADRs are historical and left as written.
+**Impact:** docs and one comment. 193 unit tests pass, and ruff is clean.
+**Decisions made (and by whom):** Ishan: the order. Claude: keep #1–#2 in place instead of renumbering, so every
+"P1 #1" reference stays true; merge Easter Lent and editable thresholds into one row to mirror the README.
+**AI mistakes caught or corrected:** none.
+**Follow-ups:** push when Ishan says so.
