@@ -43,7 +43,9 @@ for a year even after newer uploads (ADR-035). It then opens read only, with an 
 ## 1:00 to 3:00 · The 16/20 shrimp, as numbers
 - **Say:** "Last December you ran out of 16/20 shrimp ten days before Christmas (your words on the call). It says it's
   about to happen again."
-- In **Too late**, click the card **White shrimp 16/20 ez peel 10X2 lb (SHR-1620)**. It opens to short labels:
+- In **Too late**, the card **White shrimp 16/20 ez peel 10X2 lb (SHR-1620)** reads **Can sell 480 cases · 80 cases on
+  hold** above its bar. Click it. It opens to short labels:
+  - Can sell now **480 cases**;
   - Runs out **Mon Dec 14 (in 4 weeks)**;
   - Order at least **0 cases**;
   - New order lands **Mon Feb 8**;

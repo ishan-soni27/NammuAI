@@ -1823,3 +1823,25 @@ and read-only past views.
 - In my click-through, a check read hidden buttons with `innerText` and reported them missing, and another re-set the
   view on reload. Rechecked: locked on Nov 16, enabled today.
 **Follow-ups:** none required. Optional: undo load #7 on live to tidy the duplicate, or leave it (no effect).
+
+## #44 | 2026-11-29 00:36 UTC (logged) | "where can I see the exact number of the stock that I have? The bar is nice but I want to also know the exact amount."
+**Prompt (simplified):** Where's the exact stock? The bar alone isn't enough.
+**Answer:** until now the number was only on the item page (the Why table's "Can sell now", and the lots under "What you
+have"), and on an opened card only when the count was older than the day shown.
+**What changed (commit c170f9a):**
+- **Closed card,** under the date and above the bar:
+  - "Can sell 480 cases · 80 cases on hold";
+  - or, when the count is older than the day shown, "Can sell about 335 cases now (480 cases at the Sun Nov 15
+    count)".
+- **Opened card:** always starts with "Can sell now 480 cases", or the count and the estimate as before.
+- **DEMO_SCRIPT:** the SHR-1620 step mentions the new line.
+**Impact:**
+- The website builds, lints and is formatted. Frontend only, so no backend tests are affected.
+- Checked locally (read only) and live at 1280 and 375 px, today and as of Nov 16. SHR-1620 reads "Can sell 480 cases
+  · 80 cases on hold" on Nov 16, and "about 335 cases now (480 at the count)" today (Sat Nov 28). No sideways scroll.
+**Decisions made (and by whom):**
+- Ishan: show the exact amount.
+- Claude: where it goes (under the date, above the bar); on-hold beside it; the estimate wording.
+**AI mistakes caught or corrected:** none. Hindsight: hiding the number behind a click since ADR-033 was a gap that I
+should have flagged.
+**Follow-ups:** none.
