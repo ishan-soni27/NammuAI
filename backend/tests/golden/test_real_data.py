@@ -245,7 +245,7 @@ def test_G15_purchase_order_arrival_dates(engine_result: PlanResult) -> None:
     }
     assert by_po["PO-260443"].eta == date(2027, 1, 25)  # SHR-1620: BlueTide said Dec 28 (stale 8-week date)
     assert by_po["PO-260443"].bluetide_date == date(2026, 12, 28)
-    # Late and NOT counted (Dana 2026-11-26, Q3). PO-260407 is late because it lands exactly today (A18).
+    # Late and NOT counted (Dana's reply, Q3). PO-260407 is late because it lands exactly today (A18).
     for po_no in ["PO-260394", "PO-260376", "PO-260407"]:
         assert by_po[po_no].is_late and by_po[po_no].eta is None, po_no
     assert by_po["PO-260436"].eta == date(2026, 12, 28)  # PAN-0507: BlueTide said Nov 30

@@ -121,7 +121,7 @@ class BusinessRules:
         unit="dollars per pallet per month",
         doc="What Harbor Cold Storage charges to keep one pallet for a month. The Harbor page turns "
         "cases into pallets with the cases per pallet Dana types for each item.",
-        source="Dana's reply, 2026-11-26 (P.S.): 'Harbor charges $30 per pallet per month.' (A16)",
+        source="Dana's reply (P.S.): 'Harbor charges $30 per pallet per month.' (A16)",
     )
     cases_per_pallet_max: int = _rule(
         1000,
@@ -183,7 +183,7 @@ class BusinessRules:
         unit="days",
         doc="An item with no real sales in this many days and no open PO is treated "
         "as stopped selling: never suggested for reorder.",
-        source="T06. Dana 00:04:40: 'Some items we just stopped buying.' Confirmed by Dana 2026-11-26 for "
+        source="T06. Dana 00:04:40: 'Some items we just stopped buying.' Confirmed by Dana for "
         "TIL-FIL, SHR-6170 and PAN-1012: 'we've stopped carrying all three' (A05).",
     )
 
@@ -268,7 +268,7 @@ class BusinessRules:
         "BEFORE today) but hasn't been received. None = it is NOT counted as coming until Dana "
         "types in a real date; it stays flagged as late, and any item that only a late PO would "
         "cover is called out. A number = assume late POs arrive that many days after today.",
-        source="Dana's email 2026-11-26 (Q3): 'Flag them as late, but please don't assume they'll "
+        source="Dana's email (Q3): 'Flag them as late, but please don't assume they'll "
         "arrive within a week. If an item is only covered by a late PO, I want to see that.' "
         "Replaces the email default of 7 days (A03). 'On or before' decided by Ishan 2026-11-25 (A18).",
     )

@@ -2,7 +2,7 @@
 
 > Sent through the recruiter, who answers as Dana would. The text below is exactly what was sent (BUILD_PROMPT §4.4).
 > **The bracketed guesses are the defaults the app uses until Dana replies.** Each one maps to a row in
-> `docs/ASSUMPTIONS.md` (A01 to A06, A16). **Dana replied on 2026-11-26**: see `docs/client/dana-replies.md`.
+> `docs/ASSUMPTIONS.md` (A01 to A06, A16). **Dana replied**: see `docs/client/dana-replies.md`.
 > She confirmed every default except Q3 (late POs), which changed.
 
 ---

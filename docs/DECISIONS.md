@@ -219,7 +219,7 @@ a category share its seasonal shape.
 
 ## ADR-006 Conservative lead times and ETA re-derivation
 **Date:** 2026-11-25 · **Decided by:** Ishan, in planning (BUILD_PROMPT §6.5, §6.6, §13.3); the late-PO rule changed by
-Dana's reply (2026-11-26)
+Dana's reply
 
 **Context.** Dana gave ranges on the call ("10 to 12 weeks" from Vietnam). BlueTide's lead-time field is stale (8 weeks
 for Bien Xanh), and its PO dates were computed with it: the 600-case SHR-1620 PO shows Dec 28 but can't land before
@@ -229,7 +229,7 @@ about Jan 25. Three POs are past their date with nothing received.
 A stockout costs more than overstock. See also A18 (late means on or before AS_OF).
 Each open line arrives on Dana's date if she set one, else on the later of BlueTide's date and order date + the real
 lead time (§6.6).
-**Updated 2026-11-26 (Dana's reply, A03):** a late PO is no longer assumed to arrive in 7 days. It is **not counted as
+**Updated after Dana's reply (A03):** a late PO is no longer assumed to arrive in 7 days. It is **not counted as
 coming** until Dana types a real date, stays flagged, and items that only a late PO would cover are called out. This is
 even more conservative than the original rule, and it's what the customer asked for. The knob is
 `late_po_assumed_days` (None = don't count).

@@ -5,7 +5,7 @@ on hand, promised orders, incoming (dated vs late), seasonal demand, the run-out
 and status, "order at least", the late-PO what-if, the stuck list and the trust strip.
 About 45 items × 183 days: milliseconds, so it runs on every request (ADR-004).
 
-Late POs (Dana's Q3, 2026-11-26; P0 #2a): the status comes from the CONFIRMED scenario, which
+Late POs (Dana's Q3; P0 #2a): the status comes from the CONFIRMED scenario, which
 counts only supply with a date. If an item has late POs, a second scenario counts them as if
 they arrived today (the best case). When that turns a red/amber item green, the item is
 "covered only by a late PO", which Dana asked to see.

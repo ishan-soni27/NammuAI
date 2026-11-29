@@ -1,5 +1,5 @@
 /**
- * "Set real date" for a PO line (BUILD_PROMPT §6.6, Dana's reply 2026-11-26): a late PO isn't counted
+ * "Set real date" for a PO line (BUILD_PROMPT §6.6, Dana's reply): a late PO isn't counted
  * as coming until Dana types the date the vendor gave her. Clearing it goes back to the computed date
  * (or back to late). The API rejects dates before today (the business date).
  * Fed by: PATCH /purchase-orders/{po}/lines/{n}.

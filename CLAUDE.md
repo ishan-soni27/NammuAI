@@ -199,7 +199,7 @@ Each row should be a small, tested change.
 - **Past days and undo (Ishan, 2026-11-29, ADR-035):** a year of loads is kept, so any day in the last year can be
   viewed after newer uploads. It uses Dana's knowledge as it is now, and opens read only; editing needs four boxes
   ticked. The last load can be undone.
-- **Dana's reply (2026-11-26, docs/client/dana-replies.md):** every email default was confirmed EXCEPT late POs. They
+- **Dana's reply (docs/client/dana-replies.md):** every email default was confirmed EXCEPT late POs. They
   are **not counted as coming** until she types a real date (`late_po_assumed_days = None`), and items only a late PO
   would cover must be called out. BUILD_PROMPT §6.6 / §7 still describe the old "+7 days" rule; this overrides it.
   Harbor costs $30/pallet/month.

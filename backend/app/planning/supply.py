@@ -10,7 +10,7 @@ Walt 00:04:40: "If I can't sell it, it isn't inventory." Dana's Q4: "until it do
 On the way = open PO lines + Dana's "I've handled this" notes that have a quantity and a date.
   candidate = max(BlueTide date, order date + real lead time)   (BlueTide dates are stale, T26)
   - Dana typed a date            -> that date ("Set by <who typed it>")
-  - candidate ON OR BEFORE today -> LATE (A18). Not counted as coming (Dana's Q3 answer, 2026-11-26:
+  - candidate ON OR BEFORE today -> LATE (A18). Not counted as coming (Dana's Q3 answer:
                                     "please don't assume they'll arrive within a week"). It goes to
                                     the late list, shown in its own section (P0 #2a), until she enters
                                     a date. rules.late_po_assumed_days can turn counting back on.
