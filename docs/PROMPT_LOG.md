@@ -2380,3 +2380,15 @@ remote to merge first.
 **Decisions made (and by whom):** Ishan: push.
 **AI mistakes caught or corrected:** none.
 **Follow-ups:** none.
+
+## #64 | 2026-11-29 09:58 UTC (logged) | "so are we done?"
+**Prompt:** Is the work finished?
+**What changed:** nothing but this entry (committed; not pushed).
+**Findings:**
+- Everything from #55–#63 is on `main` and live (`3f3f5f4`); the working tree is clean.
+- Ishan's move of `BUILD_PROMPT.md` into `docs/` updated every live link (README, CLAUDE.md, TECH_STACK).
+- One small leftover: TECH_STACK.md §3 lists `docs/BUILD_PROMPT.md` under "Repo root". The spec's own text still
+  says it lives at the root, but that's the historical original.
+**Decisions made (and by whom):** none.
+**AI mistakes caught or corrected:** none.
+**Follow-ups:** the TECH_STACK nit if Ishan wants it; on demo day, DEMO_SCRIPT's step 3 (note See today's counts).
