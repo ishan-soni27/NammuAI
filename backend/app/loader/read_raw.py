@@ -72,10 +72,22 @@ def read_raw_bytes(content: bytes, file_name: str, logical_name: str, *, check: 
     `check=True` (uploads from the website) refuses a file without the export's columns, or with
     no rows. The laptop loader reads the known working copies and doesn't need it.
     """
+    if b"\x00" in content:  # spreadsheets, PDFs and "Unicode text" (UTF-16) all contain zero bytes
+        raise RawFileError(
+            f"{file_name} isn't a plain CSV file (it looks like a spreadsheet, a PDF, or text saved as "
+            "'Unicode'). Export it from BlueTide as CSV, or in Excel use Save As, then CSV UTF-8."
+        )
+    encoding = "utf-8"
     try:
         text = content.decode("utf-8-sig")
-    except UnicodeDecodeError as error:
-        raise RawFileError(f"{file_name} isn't a text CSV file (it couldn't be read as UTF-8).") from error
+    except UnicodeDecodeError:
+        # Excel's plain "CSV" saves in Windows-1252 ("Frío" becomes one byte). Read it as that; the
+        # upload check warns, because Excel may have changed dates or codes too.
+        try:
+            text = content.decode("cp1252")
+            encoding = "windows-1252"
+        except UnicodeDecodeError as error:
+            raise RawFileError(f"{file_name} isn't a text CSV file (it couldn't be read as text).") from error
     reader = csv.DictReader(io.StringIO(text, newline=""))
     header = [h for h in (reader.fieldnames or []) if h]
     required = REQUIRED_COLUMNS.get(logical_name, ())
@@ -100,6 +112,7 @@ def read_raw_bytes(content: bytes, file_name: str, logical_name: str, *, check: 
         file_name=file_name,
         sha256=hashlib.sha256(content).hexdigest(),
         records=tuple(records),
+        encoding=encoding,
     )
 
 

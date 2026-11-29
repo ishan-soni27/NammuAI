@@ -29,6 +29,7 @@ from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, fields
+from datetime import date, timedelta
 from typing import Any
 
 from psycopg.types.json import Jsonb
@@ -44,6 +45,7 @@ from app.db.models import (
     InventoryLot,
     Item,
     ItemAlias,
+    LoadInput,
     LoadRun,
     Location,
     Price,
@@ -57,6 +59,7 @@ from app.db.models import (
     VendorSetting,
 )
 from app.db.sql import utc_now
+from app.loader import history
 from app.loader.types import LoadResult, SourceRef, VendorSettingSeed
 
 logger = logging.getLogger("app.loader")
@@ -154,6 +157,7 @@ def start_load_run(
     rules: BusinessRules,
     git_sha: str,
     reference: dict[str, str] | None = None,
+    restored_from_run_id: int | None = None,
 ) -> int:
     """Create the load_runs row (status "running") in its own transaction and return its id.
 
@@ -173,6 +177,7 @@ def start_load_run(
                 files=files,
                 git_sha=git_sha,
                 reference=reference,
+                restored_from_run_id=restored_from_run_id,
             )
             .returning(LoadRun.__table__.c.id)
         ).scalar_one()
@@ -214,6 +219,7 @@ def write_load(
     *,
     use_copy: bool = True,
     keep_loads: int | None = None,
+    keep_history_days: int | None = None,
 ) -> WriteSummary:
     """Write everything for one load in a single transaction (see module docstring).
 
@@ -222,6 +228,9 @@ def write_load(
     `keep_loads` (business_rules.raw_rows_keep_loads): keep raw rows and data notes for only the
     newest N successful loads, this one included, and clear older uploads' file bytes. Load-run
     summaries are kept forever. None = keep everything (tests, local previews).
+    `keep_history_days` (business_rules.history_keep_days): every load also stores a compressed copy of
+    its files (load_inputs, ADR-035) so past days can be viewed and a load undone; copies of loads whose
+    count is older than this are dropped. None = keep them all.
     """
     d = result.dataset
     with engine.begin() as conn:
@@ -260,6 +269,9 @@ def write_load(
             (file, line, None if origin == run_id else origin): row_id
             for row_id, file, line, origin in returned
         }
+        # 1b. The same files, compressed, for a year of past days and undo (ADR-035).
+        with _timed("load_inputs"):
+            history.store_inputs(conn, run_id, result.raw_files)
 
         # 2. Clean layer: rebuilt from scratch (explicit list, no CASCADE; see module docstring).
         if conn.dialect.name == "postgresql":
@@ -344,7 +356,12 @@ def write_load(
             raise RuntimeError(f"row counts don't reconcile: database {clean_counts} vs pipeline {expected}")
 
         # 6. Retention: raw rows and data notes for only the newest N loads (storage stays bounded).
+        #    First, any earlier load that has no compressed copy yet gets one from its raw rows (loads made
+        #    before ADR-035), so it can still be viewed after its raw rows go. Then copies older than a year.
+        _backfill_inputs(conn, run_id)
         pruned = _prune(conn, run_id, keep_loads) if keep_loads else []
+        if keep_history_days is not None:
+            _prune_history(conn, run_id, result.dataset.snapshot_date, keep_history_days)
 
         summary = WriteSummary(
             load_run_id=run_id,
@@ -415,6 +432,43 @@ def _prune(conn: Connection, run_id: int, keep_loads: int) -> list[int]:
     if old:
         logger.info("pruned old raw rows", extra={"load_runs": old, "kept": keep})
     return old
+
+
+def _backfill_inputs(conn: Connection, run_id: int) -> None:
+    """Give earlier successful loads without a compressed copy one, from their raw rows (ADR-035)."""
+    runs = LoadRun.__table__
+    with_inputs = select(LoadInput.__table__.c.load_run_id).distinct()
+    missing = conn.execute(
+        select(runs.c.id, runs.c.files).where(
+            runs.c.status == "succeeded", runs.c.id != run_id, runs.c.id.not_in(with_inputs)
+        )
+    ).all()
+    for old_id, files in missing:
+        found = history.files_of_run(conn, old_id, files)
+        if found is not None:
+            history.store_inputs(conn, old_id, list(found.values()))
+            logger.info("stored the files of an earlier load", extra={"load_run_id": old_id})
+
+
+def _prune_history(conn: Connection, run_id: int, snapshot: date, keep_days: int) -> None:
+    """Drop compressed copies of loads whose count is older than `keep_days` before this one's, but keep
+    the newest of those: it's the load in effect at the start of the window (ADR-035)."""
+    cutoff = snapshot - timedelta(days=keep_days)
+    runs = LoadRun.__table__
+    stored = conn.execute(
+        select(runs.c.id, runs.c.summary).where(
+            runs.c.id.in_(select(LoadInput.__table__.c.load_run_id).distinct()), runs.c.id != run_id
+        )
+    ).all()
+    old = sorted(
+        (date.fromisoformat(summary["snapshot_date"]), rid)
+        for rid, summary in stored
+        if (summary or {}).get("snapshot_date") and date.fromisoformat(summary["snapshot_date"]) < cutoff
+    )
+    drop = [rid for _, rid in old[:-1]]  # all but the newest before the cutoff
+    if drop:
+        conn.execute(delete(LoadInput.__table__).where(LoadInput.__table__.c.load_run_id.in_(drop)))
+        logger.info("dropped load copies older than the history window", extra={"load_runs": drop})
 
 
 def _first_upload_of(conn: Connection, load_run_id: int) -> int:

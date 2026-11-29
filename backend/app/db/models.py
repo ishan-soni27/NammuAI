@@ -91,10 +91,10 @@ SALES_STATUSES = ("INVOICED", "OPEN", "CANCELLED")
 PO_STATUSES = ("open", "complete", "cancelled")  # normalized from Received/Closed/Open/Cancelled (T25)
 ISSUE_SEVERITIES = ("info", "warning", "error")
 ISSUE_ACTIONS = ("excluded", "corrected", "flagged")
-LOAD_STATUSES = ("running", "succeeded", "failed")
+LOAD_STATUSES = ("running", "succeeded", "failed", "undone")  # undone: rolled back by Dana (ADR-035)
 EVENT_SOURCES = ("api", "loader", "web")
 UPLOAD_KINDS = ("bluetide",)  # Dana's own templates were cut (ADR-032)
-UPLOAD_STATUSES = ("open", "checked", "loaded", "failed", "discarded")
+UPLOAD_STATUSES = ("open", "checked", "loaded", "failed", "discarded", "undone")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -153,6 +153,31 @@ class LoadRun(Base):
     # The data/reference/*.csv seeds exactly as this load read them (file name -> text). The website's
     # import uses the last load's copy, because the deployed API doesn't ship data/ (Phase 6 step 3).
     reference: Mapped[dict[str, Any] | None] = mapped_column(JSON_DOC)
+    # Undo (ADR-035): a load that puts back an earlier load's files points at it; the load it rolled
+    # back gets status "undone" and who/when.
+    restored_from_run_id: Mapped[int | None] = mapped_column(BIG_ID, ForeignKey("load_runs.id"))
+    undone_at: Mapped[datetime | None]
+    undone_by: Mapped[str | None]
+
+
+class LoadInput(Base):
+    """The seven files one load used (after the sales merge), compressed, kept for a year (ADR-035).
+
+    A past day is rebuilt from the load that was current on it, so its views keep working after newer
+    uploads (raw_rows, kept for 8 loads, are for tracing rows; this is for history). About 0.36 MB a load.
+    """
+
+    __tablename__ = "load_inputs"
+
+    load_run_id: Mapped[int] = mapped_column(
+        BIG_ID, ForeignKey("load_runs.id", ondelete="CASCADE"), primary_key=True
+    )
+    slot: Mapped[str] = mapped_column(primary_key=True)  # "sales_lines", ...
+    file_name: Mapped[str]
+    sha256: Mapped[str]
+    rows: Mapped[int] = mapped_column(Integer)
+    content: Mapped[bytes] = mapped_column(LargeBinary)  # gzip(JSON {"columns", "rows"}); loader/history.py
+    created_at: Mapped[datetime] = _created_now()
 
 
 # =====================================================================================
@@ -659,4 +684,11 @@ DROPPED_IN_0006: tuple[str, ...] = (
     "stock_count_lines",
     "app_sales_lines",
 )
-LOGGING_LAYER: tuple[str, ...] = ("load_runs", "data_issues", "audit_log", "event_log", "request_log")
+LOGGING_LAYER: tuple[str, ...] = (
+    "load_runs",
+    "load_inputs",
+    "data_issues",
+    "audit_log",
+    "event_log",
+    "request_log",
+)

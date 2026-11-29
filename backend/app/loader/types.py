@@ -57,6 +57,7 @@ class RawFile:
     file_name: str  # "bluetide_items.csv"
     sha256: str
     records: tuple[RawRecord, ...]
+    encoding: str = "utf-8"  # "windows-1252" when Excel re-saved it as plain CSV (the check warns)
 
 
 # ---- Issues (data_issues rows) --------------------------------------------------------

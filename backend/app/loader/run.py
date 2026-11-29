@@ -122,7 +122,12 @@ def main(argv: list[str] | None = None) -> int:
         run_id = start_load_run(engine, result, rules, git_sha, reference_texts())
         try:
             summary = write_load(
-                engine, run_id, result, reference.vendor_settings, keep_loads=rules.raw_rows_keep_loads
+                engine,
+                run_id,
+                result,
+                reference.vendor_settings,
+                keep_loads=rules.raw_rows_keep_loads,
+                keep_history_days=rules.history_keep_days,
             )
         except Exception as error:
             logger.exception("load failed; nothing was changed", extra={"load_run_id": run_id})

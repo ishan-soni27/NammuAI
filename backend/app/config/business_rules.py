@@ -304,6 +304,15 @@ class BusinessRules:
         source="Ishan 2026-11-26 (step 3, default 8 confirmed with the plan). Measured: 47 MB of raw "
         "rows for 5 loads.",
     )
+    history_keep_days: int = _rule(
+        365,
+        unit="days",
+        doc="How far back past days can be viewed: each load keeps a compressed copy of its files (about "
+        "0.36 MB) for this long, so a past day is rebuilt from the load that was current on it, even after "
+        "newer uploads. The same copies let Dana undo a load.",
+        source="Ishan 2026-11-29: 'use your recommendation of a year' (ADR-035). Measured: 0.36 MB a load, "
+        "about 19 MB a year of weekly uploads.",
+    )
 
     # ---- Validation bounds for Dana's edits (§8.5) --------------------------------------
     setting_days_min: int = _rule(
