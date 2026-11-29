@@ -1,4 +1,4 @@
-"""The data-cleaning rules T01–T31 (BUILD_PROMPT §5), one builder per BlueTide file.
+"""The data-cleaning rules T01–T32 (BUILD_PROMPT §5; T32 since ADR-036), one builder per BlueTide file.
 
 Every rule names its trap ID in a comment and in the data issue it logs, so a reviewer can
 go from a number on screen to the Data notes page, to the line here, to the test
