@@ -1747,3 +1747,79 @@ and read-only past views.
 - The Windows-1252 probe never changed the file, because the item descriptions are upper case. I confirmed it with a
   direct decode instead.
 **Follow-ups:** Ishan's "go" (with answers) on the plan.
+
+## #43 | 2026-11-29 00:32 UTC (logged) | "a, use your recommendation of a year for how far back, for past days make them editable as well but put a very strict warning ... 3-4 boxes ... start off in read mode and then have an edit button."
+**Prompt (simplified):** Go on #42's plan:
+- past days use Dana's knowledge as it is now (choice a);
+- keep a year;
+- past days are editable, but start in read mode, with an Edit button behind a very strict warning: 3–4 boxes to
+  tick, saying it can cause errors.
+**What changed (commits fed3efa, 438c6d1, 40c3dcf; migration 0008 run on Supabase before the push):**
+- **History:**
+  - every load stores a compressed copy of its seven files (`load_inputs`, about 0.36 MB, exact round trip);
+  - copies are kept for 365 days (`history_keep_days`), plus the one covering the window's start;
+  - earlier loads get one from their raw rows at the next load.
+- **Past days:**
+  - "View as of" goes back to the oldest kept load (at most a year);
+  - a day before the latest count is rebuilt from the load that was current then, with today's knowledge; the item
+    page shows that load's lots;
+  - health adds `history_from` and `count_dates`, so the header names the right count.
+- **Read mode and the lock:**
+  - a past day shows a yellow strip ("Viewing a past day … from BlueTide's count of … Read only") with Edit and Back
+    to today;
+  - every edit control is off (PO dates, Mark as handled, Clear note, item settings, supplier settings, the Harbor
+    table and cases per pallet), and uploads and undo are off;
+  - Edit opens "Edit while viewing a past day?": a red "can cause errors" line and four boxes, all required;
+  - then the strip turns red ("Editing a past day") until Stop editing, another day, Back to today or a reload;
+  - the API refuses past-day changes (409) without `X-Past-Edit: confirmed`, and logs each one as a
+    `past_day_edit` event.
+- **Undo:** "Undo load #N" on Data (confirm box) puts back the previous load's files as a new load. The undone load and
+  its upload are marked "undone", and Activity shows both.
+- **Upload fixes:**
+  - errors name the uploaded file;
+  - binary files are refused plainly;
+  - an Excel plain-CSV file is read with a warning;
+  - Start over deletes the file's bytes;
+  - the browser stops a file over 4.4 MB with a plain message.
+- **Docs:** ADR-035; A60–A65; CLAUDE.md (logs, boundary 4, playbook, decisions); README ("Looking back, and taking an
+  upload back"); DEMO_SCRIPT (what to do if Nov 16 turns read only, and undo).
+**Impact:**
+- **Tests:** 329 → 339 pass. New in `tests/api/test_history_and_undo.py`:
+  - the exact copy, and pruning;
+  - Nov 16 unchanged after next week's upload (3 / 1 / 5 / 5 / 16, SHR-1620 New Bedford lot 260);
+  - the window;
+  - read only until `X-Past-Edit`, and the event;
+  - undo, with the extra sales order gone and next week loadable again;
+  - the upload fixes.
+- ruff is clean, and the website builds, lints and is formatted.
+- **Local click-through** on a throwaway SQLite database with two loads (Nov 15 and a made-up Nov 22), never Supabase:
+  - Nov 16 opens read only with the same numbers;
+  - the warning stays off until all four boxes are ticked;
+  - editing set and cleared a PO date (with the header);
+  - Stop editing locks again;
+  - a 5 MB file is stopped in the browser;
+  - undo goes back to Nov 15, and Activity shows "Undone" and "Undo: load #1's files put back";
+  - checked at 1280 and 375 px.
+- **Live (40c3dcf):** health `history_from` 2026-11-16; Nov 16 is unchanged (3 / 1 / 5 / 5 / 16); the calendar and
+  upload checks pass; a random CSV is refused by name and discarded.
+- **Found live:** two loads of the same Nov 15 files exist (#6 laptop, #7 the Nov 26 website check), so "Undo load #7"
+  is offered. It would change no numbers.
+**Decisions made (and by whom):**
+- Ishan: (a), a year, editable behind four boxes, starting read only.
+- Claude:
+  - the box wording;
+  - the server lock and the event;
+  - uploads and undo off on past days;
+  - undo as a new load;
+  - Windows-1252 with a warning;
+  - the size message suggests fewer months of sales instead of "split it" (a slot holds one file).
+**AI mistakes caught or corrected:**
+- A ContextVar set inside a sync dependency wouldn't reach the audit (FastAPI runs them in different threads). It's set
+  in the middleware instead.
+- My first history test read `load_runs.files` as a list when SQLite returns JSON text, and my prune test passed
+  strings as dates. Both were fixed in the tests; the app was right.
+- The first `history_from` scanned every raw row per request. It now uses `load_inputs` only.
+- The old size message said "Split it", which isn't possible (one file per slot). Reworded.
+- In my click-through, a check read hidden buttons with `innerText` and reported them missing, and another re-set the
+  view on reload. Rechecked: locked on Nov 16, enabled today.
+**Follow-ups:** none required. Optional: undo load #7 on live to tidy the duplicate, or leave it (no effect).
