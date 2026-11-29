@@ -161,8 +161,7 @@ Data page → POST /imports → PUT each file into a slot → POST /check (a dry
 | `.gitignore` | Keeps out secrets (`.env`, `.env.*`, except `.env.example`), Python caches (`.venv/`, `__pycache__/`, `.pytest_cache/`, **`.ruff_cache/`**, `.mypy_cache/`), Node output (`node_modules/`, `dist/`, `.vite/`, `.vercel/`), editor files, and `docs/screenshots/` (per-phase screenshots kept locally) |
 | `.gitattributes` | `data/raw/*.csv` and `kestrel-bay/**/*.csv` are `-text`, so git never changes their CRLF line endings. The raw files must stay byte-identical to what Kestrel Bay sent |
 | `README.md` | What the app does, how it works, assumptions, how to run it |
-| `CLAUDE.md` | The short version of the spec: boundaries, invariants, a code map, commands and the live-change playbook. Where it differs from `BUILD_PROMPT.md`, CLAUDE.md wins |
-| `docs/BUILD_PROMPT.md` | The original spec Ishan wrote. Later decisions override it where DECISIONS and CLAUDE.md say so |
+| `CLAUDE.md` | The short version of the spec: boundaries, invariants, a code map, commands and the live-change playbook. Where it differs from the spec (`docs/BUILD_PROMPT.md`, see [§12](#12-docs-and-other-folders)), CLAUDE.md wins |
 
 ### `backend/`
 | File | What it does |
@@ -547,6 +546,7 @@ Test names carry trap IDs (T01–T32) and golden-fact IDs (G01–G17), so a rule
 
 | Path | What it is |
 |---|---|
+| `docs/BUILD_PROMPT.md` | The original spec Ishan wrote. Later decisions override it where DECISIONS and CLAUDE.md say so |
 | `docs/DECISIONS.md` | ADR-001 to ADR-037: context, decision, alternatives, tradeoffs, revisit-when, and who decided |
 | `docs/ASSUMPTIONS.md` | A01–A68: every default, its source, and whether Dana confirmed it |
 | `docs/DATA_AUDIT.md` | The 32 data traps and 17 golden facts, in plain English |

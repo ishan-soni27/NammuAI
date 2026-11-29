@@ -2392,3 +2392,14 @@ remote to merge first.
 **Decisions made (and by whom):** none.
 **AI mistakes caught or corrected:** none.
 **Follow-ups:** the TECH_STACK nit if Ishan wants it; on demo day, DEMO_SCRIPT's step 3 (note See today's counts).
+
+## #65 | 2026-11-29 10:00 UTC (logged) | "fix and push"
+**Prompt:** Fix #64's TECH_STACK nit, and push.
+**What changed:**
+- `docs/TECH_STACK.md`: the spec's row moved from §3 "Repo root" to §12's docs table, since Ishan moved it into
+  `docs/`. The CLAUDE.md row now names `docs/BUILD_PROMPT.md` and links to §12.
+- Pushed with #64.
+**Impact:** docs only (the live check follows the push).
+**Decisions made (and by whom):** Ishan: fix and push.
+**AI mistakes caught or corrected:** none.
+**Follow-ups:** none.
