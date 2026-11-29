@@ -1964,3 +1964,19 @@ file again.
 pages) while viewing an earlier day.
 **AI mistakes caught or corrected:** none.
 **Follow-ups:** Ishan: add the note or not.
+
+## #50 | 2026-11-29 07:12 UTC (logged) | "But those aren't actual changes that we made, those were just test numbers I thought."
+**Prompt:** The Nov 26 supplier changes: weren't those just test numbers?
+**Findings (live audit log; nothing changed):**
+- Exactly five supplier changes exist, all `vendor_settings.confirm_from_email` at 2026-11-26 05:14:58–05:15:04 UTC
+  (prompt #16, "Dana's reply to the six questions").
+- None was typed into the app, and **no number changed**: before = after for every lead time and cushion
+  (BXE 84/14, AFS 42/14, ASP 28/7, DLC 21/7, MNP 14/7).
+- Only the note, source and "updated by" text changed, from "Pending Dana" to "Confirmed by Dana 2026-11-26", citing
+  her reply in `docs/client/dana-replies.md`. The values are the kickoff-call defaults in
+  `data/reference/vendor_settings_seed.csv`.
+**Decisions made (and by whom):** none yet. Asked Ishan whether Dana's reply was real or a test. If a test: set the
+five notes back to "Pending Dana" and the assumptions A01/A02 back to pending, with no number changes.
+**AI mistakes caught or corrected:** none. The earlier answer (#49) said Ishan "entered the lead times". More
+precisely: the values didn't change, only the confirmation notes.
+**Follow-ups:** Ishan: real or test reply?
