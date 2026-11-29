@@ -8,6 +8,7 @@ from datetime import date, timedelta
 import pytest
 
 from app.planning.demand import demand_profile
+from app.planning.explain import breakdown, day
 from app.planning.projection import simulate
 from app.planning.seasonality import compute_seasonal_index, real_demand_by_day, stockout_days
 from app.planning.supply import po_arrival
@@ -166,6 +167,44 @@ def test_earlier_po_ends_the_shortage_before_a_new_order_could() -> None:
     assert p.confirmed.back_in_stock_date == D(12)
     short = next(r for r in p.breakdown if r.key == "short")
     assert short.on == D(10) and "when stock on the way lands" in (short.detail or "")
+
+
+def test_order_at_least_zero_says_what_is_on_order_covers_it() -> None:
+    # SHR-1620's shape (Ishan 2026-11-29): Too late with 0 to order isn't "don't order". The Why says the
+    # stock on order covers it from when a new order would land, and when the shortage ends (the PO, day 12).
+    p = one(run(lots=[lot(qty=10)], pos=[po(qty=100, ordered=D(-20), bluetide=D(12))], lead=30))
+    assert p.confirmed.status == "TOO_LATE" and p.confirmed.order_at_least == 0
+    first = f"A new order lands {day(p.new_order_arrival)}; what's already on order covers you from then."
+    row = next(r for r in p.breakdown if r.key == "order_at_least")
+    assert (row.qty, row.on) == (0, None)
+    assert row.detail == f"{first} It can't close the shortage before {day(D(12))}."
+
+    # No shortage end date (the engine always sets one when short; this guards the wording): the second
+    # sentence is dropped, and the number stays 0.
+    rows = breakdown(
+        as_of=RULES.as_of_date,
+        data_date=p.data_date,
+        sell_uom=p.item.sell_uom,
+        on_hand=p.on_hand,
+        on_hand_at_count=p.on_hand_at_count,
+        sold_and_shipped_since=p.sold_and_shipped_since,
+        sales_expected_since=p.sales_expected_since,
+        orders_scheduled_since=p.orders_scheduled_since,
+        committed=p.committed_lines,
+        incoming=p.incoming,
+        late=p.late_incoming,
+        demand=p.demand,
+        category=p.item.category,
+        vendor_name=p.vendor_name,
+        lead_time_days=p.lead_time_days,
+        safety_days=p.safety_days,
+        horizon_days=RULES.projection_horizon_days,
+        new_order_arrival=p.new_order_arrival,
+        confirmed=replace(p.confirmed, back_in_stock_date=None),
+        if_late_arrive=p.if_late_arrive,
+    )
+    row = next(r for r in rows if r.key == "order_at_least")
+    assert (row.qty, row.on, row.detail) == (0, None, first)
 
 
 def test_weeks_of_cover() -> None:
