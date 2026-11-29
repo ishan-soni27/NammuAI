@@ -25,17 +25,20 @@ The working copy of BUILD_PROMPT §11 (P0 / P1 / P2), kept up to date as Ishan a
 
 ## P1: after P0, in this order
 
+#1 and #2 are done. The open items, #3 to #9, are in the same order as the README's "What I'd do next" (Ishan,
+2026-11-29: passcode first, the header age hint last). #1 keeps its number because the code and ADR-031 cite it.
+
 | # | Item | Why it's not P0 |
 |---|---|---|
 | 1 | **Harbor storage cost calculator** (Ishan, 2026-11-26). A separate section: for each item at Harbor, Dana types how many cases fit on a pallet; the tool computes pallets and **$30 per pallet per month** (Dana's rate). She can save results to a table and export it as CSV. Replaces old P1 #5 ("Harbor $ per month") and includes part of old P1 #1 (CSV export). **Done (ADR-031); live** | Doesn't answer "what will run out" or "what am I stuck with"; needs Dana's cases-per-pallet input |
 | 2 | ~~CSV export of the order and stuck lists~~ | Done as P0 #13 (ADR-030) |
-| 3 | QA-HOLD "what if it clears" toggle | The P0 default (show separately, don't count) already follows Walt's rule and Dana's Q4 |
-| 4 | Lot-level expiry-aware projection (FEFO) + "projected to expire unsold" | P0 already flags every lot inside the line with $ |
-| 5 | Stockout detector (suggest zero-sales runs for Dana to confirm) | Can't be auto-applied; Dana confirmed only the one known stockout (Q6) |
-| 6 | Order rounding to vendor minimums or containers | No MOQ/container data; "order at least" is honest for v1 |
-| 7 | Easter-aligned Lent seasonality | Monthly indices already capture Lent |
-| 8 | Editable business thresholds in the UI | The config file is enough for v1 |
-| 9 | Simple passcode gate | Fictional data; adds demo friction |
+| 3 | Simple passcode gate | Fictional data; adds demo friction. But anyone with the link can upload files or undo a load today |
+| 4 | QA-HOLD "what if it clears" toggle | The P0 default (show separately, don't count) already follows Walt's rule and Dana's Q4 |
+| 5 | Lot-level expiry-aware projection (FEFO) + "projected to expire unsold" | P0 already flags every lot inside the line with $ |
+| 6 | Stockout detector (suggest zero-sales runs for Dana to confirm) | Can't be auto-applied; Dana confirmed only the one known stockout (Q6) |
+| 7 | Order rounding to vendor minimums or containers | No MOQ/container data; "order at least" is honest for v1 |
+| 8 | Easter-aligned Lent seasonality, and editable business thresholds in the UI | Monthly indices already capture Lent; the config file is enough for v1 |
+| 9 | A quiet age hint in the default header when the latest count is more than a week old | ADR-037's tradeoff, accepted by Ishan: See today (with the date on it) and the Data page show the count's age |
 
 ## P2: out of scope for now (listed in the README with reasons)
 

@@ -21,7 +21,7 @@ Two deliberate details:
     BUILD_PROMPT §6.7 sums raw rates; this fixes the units without changing the idea.
 
 How to change this: the clamp limits and window are in business_rules.py. A finer model
-(e.g. Easter-aligned Lent, P1 #7) would replace `compute_seasonal_index` and keep its output shape.
+(e.g. Easter-aligned Lent, P1 #8) would replace `compute_seasonal_index` and keep its output shape.
 """
 
 from __future__ import annotations
