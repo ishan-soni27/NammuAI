@@ -91,7 +91,14 @@ function Facts({ card, asOf }: { card: ItemCard; asOf: string }) {
   if ((card.status === "ORDER_THIS_WEEK" || card.status === "ORDER_SOON") && card.order_by_date) {
     facts.push(["Order by", dayWithRelative(card.order_by_date, asOf)]);
   }
-  facts.push(["Order at least", qty(card.order_at_least, uom)]);
+  // 0 on an Out of stock / Too late card reads as "don't order": say why it's 0 (the stock on the way
+  // covers you from when a new order would land; display text only, the number stays 0).
+  const nothingMore =
+    card.order_at_least === 0 && (card.status === "OUT_OF_STOCK" || card.status === "TOO_LATE");
+  facts.push([
+    "Order at least",
+    nothingMore ? `${qty(0, uom)} (nothing more needed)` : qty(card.order_at_least, uom),
+  ]);
   facts.push([
     <Term key="arrive" explain="arrive">
       New order lands

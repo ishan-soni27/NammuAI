@@ -330,7 +330,12 @@ def breakdown(
         order_by = confirmed.order_by_date
         on = order_by if order_by and order_by >= as_of else None  # the date column: order by
         if confirmed.order_at_least == 0 and confirmed.status in ("TOO_LATE", "OUT_OF_STOCK"):
-            on, note = None, f"an order today lands {day(new_order_arrival)}, after the stock on the way"
+            # Ishan's wording (2026-11-29): 0 here isn't "don't order", it's "what's on order covers you".
+            on = None
+            lands = day(new_order_arrival)
+            note = f"A new order lands {lands}; what's already on order covers you from then."
+            if confirmed.back_in_stock_date:
+                note += f" It can't close the shortage before {day(confirmed.back_in_stock_date)}."
         elif confirmed.order_at_least == 0:
             note = "nothing needed today; order by this date"
         else:

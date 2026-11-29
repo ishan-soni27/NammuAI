@@ -45,6 +45,12 @@ def test_shr_1620_shows_its_arithmetic_row_by_row(api: TestClient) -> None:
     assert (rows["short"]["qty"], rows["short"]["date"]) == (382, "2026-12-14")
     assert rows["short"]["detail"] == "until Mon Jan 25, when stock on the way lands"
     assert rows["order_at_least"]["qty"] == 0 and d["card"]["instruction"] is None
+    # 0 isn't "don't order" (Ishan 2026-11-29): the PO on the way covers it from when a new order lands.
+    assert rows["order_at_least"]["detail"] == (
+        "A new order lands Mon Feb 8; what's already on order covers you from then. "
+        "It can't close the shortage before Mon Jan 25."
+    )
+    assert rows["order_at_least"]["date"] is None
     assert {r["link"] for r in d["breakdown"]} <= ANCHORS
 
 
