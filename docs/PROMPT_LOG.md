@@ -2124,3 +2124,25 @@ These still say 2026-11-26:
 - `EventLog` has no actor column: test events are found through their request IDs.
 - My earlier live smoke tests caused most of the Activity noise. They're now read-only (CLAUDE.md).
 **Follow-ups:** none.
+
+## #55 | 2026-11-29 08:47 UTC (logged) | "This is one pre-submission pass with six parts ... Post a plan of 15 lines or fewer ... then wait for "go""
+**Prompt (simplified):** One pre-submission pass, every decision made by Ishan:
+1. the app opens on the latest count's data date, with a "See today" button (ADR-037);
+2. SHR-1620's "Order at least 0 cases" reworded (display text only);
+3. README trimmed (roadmap and the long cut story out, the weekly-loop details moved to `docs/WEEKLY_LOOP.md`);
+4. stale wording fixed (the ADR-032 cut, ADR-037);
+5. DEMO_SCRIPT's "back to today" becomes "See today";
+6. verify, commit, stop before pushing.
+
+**What changed:** nothing yet; a plan is posted, waiting for "go".
+**Findings:**
+- `server_today()` is used for the view range, upload validation and health; `request_rules` uses it as the default
+  day. A small `default_day` helper can replace only that default.
+- `business_rules` imports `business_today` by name, so patching `config.clock.business_today` (as Part 1 asks) would
+  not reach it. The plan switches it to a module call.
+- No API test asserts "no header = Boston's date" (every test pins `AS_OF_DATE`), so Part 1's test change is mostly
+  the new file.
+**Decisions made (and by whom):** none yet. The plan names one unstated detail for Ishan to confirm: in the today strip,
+"Upload this week's files" shows only after `stale_after_days` (so that setting keeps its meaning).
+**AI mistakes caught or corrected:** none.
+**Follow-ups:** Ishan's "go".
